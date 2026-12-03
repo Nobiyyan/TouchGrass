@@ -1,6 +1,6 @@
 # pomodoro
 
-**Penanggung jawab:** 
+**Penanggung jawab: Fursan Nahr** 
 
 ## Cara instalasi
 
