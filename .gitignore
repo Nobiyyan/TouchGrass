@@ -1,0 +1,26 @@
+# ISO dan image (simpan di Drive / GitHub Releases)
+*.iso
+*.img
+
+# Hasil build
+*.deb
+build/
+dist/
+cubic-project/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Log dan file sementara
+*.log
+*.tmp
+*~
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
