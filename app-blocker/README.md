@@ -1,6 +1,6 @@
 # app-blocker
 
-**Penanggung jawab:** 
+**Penanggung jawab:GIO** 
 
 ## Cara instalasi
 
