@@ -9,11 +9,11 @@ Pomodoro, pemblokir aplikasi dan situs, dan Mode Ujian.
 | Anggota | Peran | Folder |
 |---|---|---|
 | Rayyan | Project Leader & OS Engineer | `iso/`, `docs/` |
-| Ukur | Pomodoro Timer Developer | `pomodoro/` |
+| Fursan | Pomodoro Timer Developer | `pomodoro/` |
 | Gio | Application Blocker Developer | `app-blocker/` |
-| 4 | Website Blocker Developer | `web-blocker/` |
-| 5 | Settings & UI Developer | `settings/` |
-| 6 | Exam Mode Developer & QA | `exam-mode/`, `tests/` |
+| Nawab | Website Blocker Developer | `web-blocker/` |
+| Azzuri | Settings & UI Developer | `settings/` |
+| Arkan | Exam Mode Developer & QA | `exam-mode/`, `tests/` |
 
 ## Aturan main
 1. Satu issue, satu penanggung jawab
