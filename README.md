@@ -8,9 +8,9 @@ Pomodoro, pemblokir aplikasi dan situs, dan Mode Ujian.
 ## Tim dan modul
 | Anggota | Peran | Folder |
 |---|---|---|
-| 1 | Project Leader & OS Engineer | `iso/`, `docs/` |
-| 2 | Pomodoro Timer Developer | `pomodoro/` |
-| 3 | Application Blocker Developer | `app-blocker/` |
+| Rayyan | Project Leader & OS Engineer | `iso/`, `docs/` |
+| Ukur | Pomodoro Timer Developer | `pomodoro/` |
+| Gio | Application Blocker Developer | `app-blocker/` |
 | 4 | Website Blocker Developer | `web-blocker/` |
 | 5 | Settings & UI Developer | `settings/` |
 | 6 | Exam Mode Developer & QA | `exam-mode/`, `tests/` |
