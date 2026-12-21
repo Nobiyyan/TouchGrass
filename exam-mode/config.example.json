@@ -1,0 +1,26 @@
+{
+  "timer": {
+    "focus_min": 25,
+    "short_break_min": 5,
+    "long_break_min": 15,
+    "rounds": 4
+  },
+  "blocklist": {
+    "apps": [],
+    "sites": []
+  },
+  "exam": {
+    "allow_apps": ["mousepad", "firefox"],
+    "allow_sites": ["example.org"],
+    "duration_min": 60,
+    "supervisor_hash": ""
+  },
+  "security": {
+    "settings_password_hash": "",
+    "emergency_hash": ""
+  },
+  "autostart": {
+    "max_apps": 5,
+    "apps": []
+  }
+}
