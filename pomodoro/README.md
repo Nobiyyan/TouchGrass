@@ -2,8 +2,8 @@
 
 **Penanggung jawab: Fursan Nahr**
 
-Logika Pomodoro Timer (tanpa GUI): siklus fokus/istirahat, status untuk pemblokir, dan Catatan Belajar.
-GUI (GTK 3), bunyi, dan notifikasi menyusul. Keputusan tim ada di `docs/kontrak.md`.
+Pomodoro Timer: siklus fokus/istirahat, status untuk pemblokir, Catatan Belajar, dan tampilan GTK 3 (kotak kecil di pojok kanan atas).
+Keputusan tim ada di `docs/kontrak.md`.
 
 ## Struktur
 
@@ -15,17 +15,25 @@ pomodoro/
 │   ├── state_file.py  # tulis state.json untuk app-blocker & web-blocker
 │   ├── stats.py       # Catatan Belajar (hari ini / minggu ini)
 │   ├── paths.py       # lokasi file + env var override
+│   ├── view_model.py  # isi tampilan dari status timer (tanpa GTK)
+│   ├── gui.py         # tampilan GTK 3
+│   ├── notify.py      # notifikasi (notify-send) dan bunyi (canberra-gtk-play)
 │   └── cli.py         # runner teks untuk uji tanpa GUI
-├── tests/             # unit test 
-│   ├── __init__.py
-│   ├── test_config.py
-│   ├── test_stats.py
-│   └── test_engine.py
+├── run_gui.py                    # pintu masuk tampilan
+├── touchgrass-pomodoro.desktop   # peluncur menu + autostart
+└── tests/                        # unit test (unittest)
 ```
 
 ## Cara instalasi
 
-Tidak ada dependensi pihak ketiga untuk bagian logika, cukup Python 3.9+ (bawaan Xubuntu).
+Bagian logika tidak butuh paket tambahan (Python 3.9+). Tampilan butuh paket GTK 3 yang sudah dipasang `iso/build.sh`.
+
+Saat build ISO, `build.sh` menyalin folder ini ke `/opt/touchgrass/pomodoro`. Agar timer muncul di menu dan menyala otomatis saat laptop dinyalakan, tambahkan dua baris ini di `iso/build.sh` (langkah 5, setelah loop modul):
+
+```bash
+install -Dm644 /opt/touchgrass/pomodoro/touchgrass-pomodoro.desktop /usr/share/applications/touchgrass-pomodoro.desktop
+install -Dm644 /opt/touchgrass/pomodoro/touchgrass-pomodoro.desktop /etc/xdg/autostart/touchgrass-pomodoro.desktop
+```
 
 ## Cara menjalankan
 
@@ -37,17 +45,20 @@ export TOUCHGRASS_STATS=/tmp/touchgrass/stats.json
 # opsional: export TOUCHGRASS_CONFIG=/path/ke/config.json
 
 cd pomodoro
-python3 -m tgpomodoro              # jalan normal
-python3 -m tgpomodoro --speed 60   # waktu 60x lebih cepat, untuk uji siklus/blokir
+python3 run_gui.py                 # tampilan (perlu GTK 3, mis. di Xubuntu)
+python3 -m tgpomodoro              # mode teks, tanpa GTK
+python3 -m tgpomodoro --speed 60   # mode teks, waktu 60x lebih cepat, untuk uji siklus/blokir
 ```
 
-Perintah (ketik lalu Enter): `s` mulai, `p` jeda/lanjut, `x` berhenti, `q` keluar.
+Tampilan: kotak kecil di pojok kanan atas, selalu di atas jendela lain, bisa digeser dengan menyeret bagian yang kosong. "Yakin berhenti?" muncul saat Berhenti ditekan di sesi fokus (juga saat jendela ditutup).
+
+Perintah mode teks (ketik lalu Enter): `s` mulai, `p` jeda/lanjut, `x` berhenti, `q` keluar.
 
 ## Dependensi
 
 - Python 3.9+ (hanya library standar).
-- GUI (menyusul): GTK 3 lewat PyGObject, paket `python3-gi` dan `gir1.2-gtk-3.0`.
-- Notifikasi dan bunyi (menyusul): `notify-send` dan `canberra-gtk-play`.
+- Tampilan: GTK 3 lewat PyGObject, paket `python3-gi` dan `gir1.2-gtk-3.0`.
+- Notifikasi dan bunyi: `notify-send` (`libnotify-bin`) dan `canberra-gtk-play` (`gnome-session-canberra`). Kalau tidak ada, diam saja (tidak error).
 
 ## Contoh konfigurasi
 
@@ -74,10 +85,11 @@ python3 -m unittest -v
 
 ## Status dan bug yang belum selesai
 
-Selesai: siklus fokus/istirahat/istirahat panjang, jeda/lanjut/berhenti, penulisan `state.json`, baca config, Catatan Belajar (logika), unit test.
+Selesai: siklus fokus/istirahat/istirahat panjang, jeda/lanjut/berhenti, penulisan `state.json`, baca config, Catatan Belajar (logika dan tampilan), tampilan GTK 3, notifikasi dan bunyi, file peluncur, unit test.
+
+Diuji di layar virtual (Ubuntu + GTK 3). Belum diuji di Xubuntu/XFCE asli, jadi tampilan bisa sedikit beda (tema, huruf), dan bunyi/notifikasi belum pernah terdengar/terlihat langsung.
 
 Belum:
-- GUI (kotak timer, tombol, dialog "Yakin berhenti?"), bunyi, notifikasi, dengan GTK 3.
 - Integrasi dengan Panel Pengaturan (Azzuri) dan uji dengan pemblokir (Gio, Nawab).
 - Pembaruan `docs/kontrak.md` (lokasi Catatan Belajar, aturan baca status, keputusan toolkit) menunggu PR disetujui semua pemilik modul.
-- Rayyan perlu memasukkan `tmpfiles.d` (isi ada di kontrak) ke ISO agar `/run/touchgrass/` bisa ditulis user biasa.
+- Rayyan: tambah dua baris `install` di atas ke `iso/build.sh`, lalu uji di VM Xubuntu (tampilan, bunyi, notifikasi, menyala otomatis).
