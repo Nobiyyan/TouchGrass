@@ -1,0 +1,2 @@
+# Script shell harus LF supaya bisa dijalankan di Linux, walau di-clone di Windows
+*.sh text eol=lf
