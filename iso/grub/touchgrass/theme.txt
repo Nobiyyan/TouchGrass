@@ -58,13 +58,13 @@ terminal-border: "0"
 }
 
 + label {
-    left = 50%-220
+    left = 50%-300
     top = 100%-50
-    width = 440
+    width = 600
     align = "center"
     font = "TouchGrass Regular 14"
     color = "#C9D8CF"
-    text = "Panah atas/bawah: pilih     Enter: mulai"
+    text = "Panah atas/bawah: pilih     Enter: buka     Esc: kembali"
 }
 
 + label {

@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from brand_iso import (GRUB_THEME, ISO_SPLASH, ISO_THEME_DIR, SPLASH_THEME, TITLE, TITLE_PLAIN, TITLE_SAFE,
-                       BrandError, brand, brand_config, read_from_iso, splash_archive, update_md5, xorriso)
+from brand_iso import (GRUB_THEME, ISO_SPLASH, ISO_THEME_DIR, SPLASH_THEME, TITLE, TITLE_OTHERS, TITLE_PLAIN,
+                       TITLE_SAFE, BrandError, brand, brand_config, read_from_iso, splash_archive, update_md5, xorriso)
 
 # grub.cfg dari ISO 1.0 hasil Cubic
 CONFIG = """set timeout=30
@@ -62,6 +62,17 @@ class Config(unittest.TestCase):
         self.assertEqual(menu[TITLE_PLAIN], original["Try or Install Xubuntu"])
         self.assertEqual(menu[TITLE_SAFE], original["Xubuntu (safe graphics)"])
 
+    def test_only_one_choice_outside_the_submenu(self):
+        for theme in (True, False):
+            main, others = brand_config(CONFIG, theme).split(f'submenu "{TITLE_OTHERS}" {{\n')
+            self.assertEqual(list(entries(main)), [TITLE])
+            self.assertEqual(list(entries(others)), [TITLE_PLAIN, TITLE_SAFE, "Boot dari media berikutnya",
+                                                     "Pengaturan UEFI"])
+            self.assertTrue(others.endswith("\nfi\n}\n"))  # pilihan UEFI tetap di dalam if efi ... fi
+            self.assertNotRegex(others, r"(?m)^grub_platform")  # perintah yang tidak ada: layar tertahan
+            self.assertIn('if [ "$grub_platform" = "efi" ]; then', others)
+            self.assertEqual(others.count("{"), others.count("}") - 1)
+
     def test_other_entries_keep_their_commands(self):
         menu = entries(brand_config(CONFIG, theme=True))
         self.assertEqual([body.strip() for body in list(menu.values())[3:]], ["exit 1", "fwsetup"])
@@ -70,6 +81,7 @@ class Config(unittest.TestCase):
         themed, plain = brand_config(CONFIG, theme=True), brand_config(CONFIG, theme=False)
         self.assertLess(themed.index("set theme="), themed.index("menuentry"))
         self.assertIn("set timeout=30", themed)
+        self.assertIn("export theme", themed)
         self.assertNotIn(ISO_THEME_DIR, plain)
         self.assertIn(ISO_SPLASH, plain)
 

@@ -9,8 +9,9 @@ diubah; hasilnya ISO baru dengan akhiran -branded. Butuh xorriso (ikut terpasang
 Yang ditambahkan ke ISO:
   /boot/grub/themes/touchgrass/   tema menu GRUB
   /casper/touchgrass-splash.img   tema Plymouth, dimuat GRUB setelah initrd asli
-Kernel, initrd asli, dan isi sistem (squashfs) tidak disentuh. Menu "tanpa logo booting" memakai
-initrd asli saja, jadi ISO tetap bisa dipakai kalau logonya bermasalah.
+Kernel, initrd asli, dan isi sistem (squashfs) tidak disentuh. Menu utama hanya berisi satu pilihan;
+menu cadangan ada di "Opsi lain". Salah satunya, "tanpa logo booting", memakai initrd asli saja, jadi
+ISO tetap bisa dipakai kalau logonya bermasalah.
 """
 
 from __future__ import annotations
@@ -34,11 +35,13 @@ CONFIGS = ("/boot/grub/grub.cfg", "/boot/grub/loopback.cfg")
 MARK = "# --- TouchGrass"
 
 TITLE = "Coba atau Instal TouchGrass OS"
+TITLE_OTHERS = "Opsi lain"
 TITLE_PLAIN = "TouchGrass OS (tanpa logo booting)"
 TITLE_SAFE = "TouchGrass OS (grafis aman)"
 OTHER_TITLES = {"Boot from next volume": "Boot dari media berikutnya", "UEFI Firmware Settings": "Pengaturan UEFI"}
 
-# Kalau salah satu baris gagal, GRUB tetap menampilkan menu teks biasa.
+# Kalau salah satu baris gagal, GRUB tetap menampilkan menu teks biasa. export: submenu hanya mewarisi
+# variabel yang diekspor, tanpa itu "Opsi lain" tampil tanpa tema.
 THEME_BLOCK = f"""{MARK}: tema menu
 set tgtheme={ISO_THEME_DIR}
 loadfont $tgtheme/item.pf2
@@ -56,6 +59,7 @@ insmod png
 if terminal_output gfxterm; then
     background_color "#013126"
     set theme=$tgtheme/theme.txt
+    export theme
 fi
 # --- akhir tema
 
@@ -69,6 +73,9 @@ LOADING = f"""    if [ -n "$theme" ]; then
 
 ENTRY = re.compile(r"""^menuentry\s+(["'])(?P<title>.*?)\1(?P<opts>[^{\n]*)\{\n(?P<body>.*?)^\}[ \t]*\n?""", re.M | re.S)
 INITRD = re.compile(r"^(\s*initrd\s+\S+)[ \t]*$", re.M)
+# Baris ini ada di grub.cfg bawaan, padahal perintahnya tidak ada. Di dalam submenu errornya menahan layar.
+# Variabel $grub_platform tidak bergantung padanya.
+BAD_COMMAND = re.compile(r"^grub_platform[ \t]*\n", re.M)
 
 
 class BrandError(Exception):
@@ -77,31 +84,28 @@ class BrandError(Exception):
 
 # ---------- isi yang dipasang ----------
 def brand_config(text: str, theme: bool) -> str:
-    """Ganti nama menu, tambahkan logo booting ke menu utama, dan sisipkan menu cadangan."""
+    """Tambahkan logo booting ke menu utama dan pindahkan semua menu lain ke submenu."""
     if MARK in text or ISO_SPLASH in text:
         raise BrandError("ISO ini sudah pernah dipasangi tema. Pakai ISO asli dari Cubic.")
-    done = []
 
-    def entry(match) -> str:
-        body, opts = match["body"], match["opts"]
-        if "/casper/" not in body or not INITRD.search(body):
-            title = OTHER_TITLES.get(match["title"], match["title"])  # bukan menu sistem, isinya tetap
-            return f'menuentry "{title}"{opts}{{\n{body}}}\n'
-        if "nomodeset" in body:
-            return f'menuentry "{TITLE_SAFE}"{opts}{{\n{body}}}\n'
-        if done:
-            return match[0]
-        done.append(True)
-        with_splash = (LOADING if theme else "") + INITRD.sub(rf"\1 {ISO_SPLASH}", body, count=1)
-        return (f'menuentry "{TITLE}"{opts}{{\n{with_splash}}}\n'
-                f'menuentry "{TITLE_PLAIN}"{opts}{{\n{body}}}\n')
+    def is_system(match) -> bool:
+        return "/casper/" in match["body"] and bool(INITRD.search(match["body"]))
 
-    result = ENTRY.sub(entry, text)
-    if not done:
+    def entry(title, match, body) -> str:
+        return f'menuentry "{title}"{match["opts"]}{{\n{body}}}\n'
+
+    def rename(match) -> str:
+        safe = is_system(match) and "nomodeset" in match["body"]
+        title = TITLE_SAFE if safe else OTHER_TITLES.get(match["title"], match["title"])
+        return entry(title, match, match["body"])
+
+    main = next((m for m in ENTRY.finditer(text) if is_system(m) and "nomodeset" not in m["body"]), None)
+    if main is None:
         raise BrandError("Menu boot ISO tidak dikenali, jadi tidak ada yang diubah.")
-    if theme:
-        result = re.sub(r"^menuentry", lambda m: THEME_BLOCK + m[0], result, count=1, flags=re.M)
-    return result
+    with_splash = (LOADING if theme else "") + INITRD.sub(rf"\1 {ISO_SPLASH}", main["body"], count=1)
+    others = entry(TITLE_PLAIN, main, main["body"]) + ENTRY.sub(rename, BAD_COMMAND.sub("", text[main.end():]))
+    return (text[:main.start()] + (THEME_BLOCK if theme else "") + entry(TITLE, main, with_splash)
+            + f'submenu "{TITLE_OTHERS}" {{\n{others}}}\n')
 
 
 def cpio_newc(entries) -> bytes:
