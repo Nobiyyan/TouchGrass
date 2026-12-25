@@ -60,13 +60,14 @@ class GrassWidget(Gtk.DrawingArea):
         soil_h = max(6.0, h * 0.08)
         ground = h - soil_h
         bw = self._blade_width
+        side = bw * 2.2  # jarak tepi = condong terjauh, supaya ujung helai tidak terpotong
 
         for shade in range(3):  # gelap di belakang, lime di depan
             cr.set_source_rgb(*_rgb(SHADES[shade]))
             for b in blades(self._shown):
                 if b.shade != shade:
                     continue
-                x = b.x * w
+                x = side + b.x * (w - 2 * side)
                 tip_x = x + b.lean * bw * 2.2
                 tip_y = ground - b.height * (ground - 2)
                 cr.move_to(x - bw / 2, ground)

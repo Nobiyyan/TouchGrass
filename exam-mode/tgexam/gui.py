@@ -77,6 +77,7 @@ class ExamWindow(Gtk.Window):
         self.details.set_xalign(0)
         self.details.set_line_wrap(True)
         self.details.set_selectable(True)
+        self.details.set_can_focus(False)  # tanpa ini teksnya langsung ter-blok saat jendela dibuka
         scroll = Gtk.ScrolledWindow()
         scroll.set_min_content_height(110)
         scroll.add(self.details)

@@ -99,7 +99,7 @@ class TimerWindow(Gtk.ApplicationWindow):
 
     # ---------- susunan tampilan ----------
     def _build(self):
-        self._stack = Gtk.Stack()
+        self._stack = Gtk.Stack(vhomogeneous=False)  # kotak timer tidak ikut setinggi halaman catatan
         self._stack.add_named(self._build_timer_page(), "timer")
         self._stack.add_named(self._build_stats_page(), "stats")
         root = Gtk.Box()
