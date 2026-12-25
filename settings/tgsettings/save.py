@@ -1,7 +1,7 @@
 """Penyimpan pengaturan. Dijalankan sebagai root lewat pkexec oleh GUI.
 
 Membaca satu objek JSON dari stdin:
-    {"patch": {...}, "supervisor_code": "..."}
+    {"patch": {...}}
 lalu memeriksa ulang semua nilai dan menulis /etc/touchgrass/config.json secara atomik.
 GUI tidak dipercaya: apa pun yang tidak lolos model.clean_patch() ditolak.
 
@@ -23,8 +23,6 @@ from pathlib import Path
 from .model import SettingsError, apply_patch, clean_patch, current_values, diff
 
 MAX_INPUT = 1_000_000
-# settings/ dan exam-mode/ bersebelahan, baik di repo maupun di /opt/touchgrass.
-EXAM_MODE_DIR = Path(__file__).resolve().parents[2] / "exam-mode"
 
 
 def config_path() -> Path:
@@ -69,8 +67,8 @@ def _write_config(path: Path, data: dict) -> None:
         raise
 
 
-def exam_running(path: Path, now: float) -> bool:
-    """Status ujian yang tidak terbaca dianggap sedang ujian (lebih aman menolak)."""
+def zen_running(path: Path, now: float) -> bool:
+    """Status Zen Mode yang tidak terbaca dianggap sedang berjalan (lebih aman menolak)."""
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -85,22 +83,6 @@ def exam_running(path: Path, now: float) -> bool:
     return not isinstance(ends_at, (int, float)) or now < ends_at
 
 
-def _check_exam_allowed(raw: dict, code, now: float) -> None:
-    if exam_running(exam_path(), now):
-        raise SettingsError("Ujian sedang berlangsung. Pengaturan ujian tidak bisa diubah.")
-    exam = raw.get("exam")
-    encoded = exam.get("supervisor_hash") if isinstance(exam, dict) else ""
-    if not encoded:
-        return
-    sys.path.insert(0, str(EXAM_MODE_DIR))
-    try:
-        from tgexam.security import verify
-    except ImportError as exc:
-        raise SettingsError("Modul Mode Ujian tidak ditemukan, kode pengawas tidak bisa diperiksa.") from exc
-    if not isinstance(code, str) or not verify(code, encoded):
-        raise SettingsError("Kode pengawas salah.")
-
-
 def save(request, now: float | None = None) -> bool:
     """Return True kalau file berubah."""
     if not isinstance(request, dict):
@@ -109,9 +91,9 @@ def save(request, now: float | None = None) -> bool:
     path = config_path()
     with _locked(path):
         raw = _read_config(path)
-        # Kode pengawas hanya diminta kalau nilai ujian benar-benar berubah.
-        if "exam" in diff(current_values(raw), {"exam": patch.get("exam", {})}):
-            _check_exam_allowed(raw, request.get("supervisor_code"), time.time() if now is None else now)
+        if ("exam" in diff(current_values(raw), {"exam": patch.get("exam", {})})
+                and zen_running(exam_path(), time.time() if now is None else now)):
+            raise SettingsError("Zen Mode sedang berjalan. Pengaturannya bisa diubah setelah selesai.")
         new = apply_patch(raw, patch)
         if new == raw:
             return False

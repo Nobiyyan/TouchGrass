@@ -1,7 +1,7 @@
 # TouchGrass OS 🌱
 
 Distro Linux (remaster Xubuntu 26.04 LTS) untuk mahasiswa dan pelajar:
-Pomodoro, pemblokir aplikasi dan situs, dan Mode Ujian.
+Pomodoro, pemblokir aplikasi dan situs, dan Zen Mode.
 
 > Based on Xubuntu. Proyek UAS Sistem Operasi.
 
@@ -13,7 +13,7 @@ Pomodoro, pemblokir aplikasi dan situs, dan Mode Ujian.
 | Gio | Application Blocker Developer | `app-blocker/` |
 | Nawab | Website Blocker Developer | `web-blocker/` |
 | Azzuri | Settings & UI Developer | `settings/` |
-| Arkan | Exam Mode Developer & QA | `exam-mode/`, `tests/` |
+| Arkan | Zen Mode Developer & QA | `exam-mode/`, `tests/` |
 
 ## Aturan main
 1. Satu issue, satu penanggung jawab

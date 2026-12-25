@@ -1,14 +1,13 @@
-"""CLI untuk developer, pengawas, dan calon integrasi pemblokir."""
+"""Perintah Zen Mode untuk developer dan pengujian. Tanpa perintah = buka jendela."""
 from __future__ import annotations
 
 import argparse
-import getpass
 import json
 import sys
 import time
 
 from . import config
-from .engine import ExamEngine
+from .engine import GIVE_UP_PHRASE, GIVE_UP_WAIT_SEC, ExamEngine
 from .policy import decision, policy
 from .storage import ExamError
 
@@ -17,36 +16,20 @@ def _print(obj):
     print(json.dumps(obj, indent=2, ensure_ascii=False))
 
 
-def _secret(label: str) -> str:
-    # Jangan menerima kode lewat argumen CLI/riwayat shell.
-    if not sys.stdin.isatty():
-        raise ExamError("Masukkan kode melalui terminal interaktif atau dialog GTK.")
-    return getpass.getpass(label + ": ")
-
-
-def _new_secret(label: str) -> str:
-    first = _secret(label)
-    if first != _secret("Ulangi " + label.lower()):
-        raise ExamError("Konfirmasi kode tidak cocok.")
-    return first
-
-
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="TouchGrass OS — Exam Mode")
+    parser = argparse.ArgumentParser(prog="python3 -m tgexam", description="TouchGrass OS — Zen Mode")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("gui", help="Buka jendela GTK 3")
     sub.add_parser("status", help="Tampilkan keadaan efektif dan sisa waktu (JSON)")
-    sub.add_parser("config", help="Tampilkan konfigurasi tanpa hash")
-    cfg = sub.add_parser("configure", help="Atur ujian saat tidak aktif")
+    sub.add_parser("config", help="Tampilkan durasi, aplikasi, dan situs yang diizinkan (JSON)")
+    cfg = sub.add_parser("configure", help="Ubah pengaturan saat Zen Mode tidak berjalan")
     cfg.add_argument("--duration", type=int, metavar="MENIT")
     cfg.add_argument("--apps", nargs="*", metavar="IDENTIFIER")
     cfg.add_argument("--sites", nargs="*", metavar="HOST")
-    sub.add_parser("set-codes", help="Siapkan/ubah hash kedua kode secara interaktif")
-    sub.add_parser("start", help="Mulai ujian menggunakan kode pengawas")
-    sub.add_parser("end", help="Akhiri ujian menggunakan kode pengawas")
-    sub.add_parser("emergency", help="Aktifkan override darurat menggunakan kode darurat")
-    sub.add_parser("reset-emergency", help="Akhiri override menggunakan kode pengawas")
-    sub.add_parser("watch", help="Sinkronkan status ketika deadline berlalu")
+    start = sub.add_parser("start", help="Mulai Zen Mode")
+    start.add_argument("--minutes", type=int, metavar="MENIT", help="bawaan: durasi di config")
+    sub.add_parser("stop", help="Berhenti sebelum waktunya (tunggu, lalu ketik kalimatnya)")
+    sub.add_parser("watch", help="Sinkronkan status ketika waktunya habis")
     pol = sub.add_parser("policy", help="Baca usulan antarmuka kebijakan pemblokir")
     checks = pol.add_mutually_exclusive_group()
     checks.add_argument("--app", help="Periksa identifier aplikasi")
@@ -66,38 +49,24 @@ def main(argv=None) -> int:
             _print(engine.status())
         elif command == "config":
             data = config.load(engine.config_path)
-            _print({
-                "duration_min": data.duration_min, "allow_apps": data.allow_apps,
-                "allow_sites": data.allow_sites, "codes_ready": data.codes_ready,
-            })
+            _print({"duration_min": data.duration_min, "allow_apps": data.allow_apps, "allow_sites": data.allow_sites})
         elif command == "configure":
             if args.duration is None and args.apps is None and args.sites is None:
                 raise ExamError("Pilih --duration, --apps, atau --sites.")
-            current = config.load(engine.config_path)
-            old = _secret("Kode pengawas") if current.supervisor_hash else ""
-            engine.configure(minutes=args.duration, apps=args.apps, sites=args.sites, supervisor_code=old)
-            print("Pengaturan ujian disimpan.")
-        elif command == "set-codes":
-            current = config.load(engine.config_path)
-            old = _secret("Kode pengawas saat ini") if current.supervisor_hash else ""
-            supervisor = _new_secret("Kode pengawas baru")
-            emergency = _new_secret("Kode darurat baru")
-            engine.set_codes(supervisor, emergency, old_supervisor=old)
-            print("Hash kedua kode disimpan.")
+            engine.configure(minutes=args.duration, apps=args.apps, sites=args.sites)
+            print("Pengaturan Zen Mode disimpan.")
         elif command == "start":
-            engine.start(_secret("Kode pengawas"))
+            engine.start(args.minutes)
             _print(engine.status())
-        elif command == "end":
-            engine.end(_secret("Kode pengawas"))
-            _print(engine.status())
-        elif command == "emergency":
-            engine.emergency(_secret("Kode darurat"))
-            _print(engine.status())
-        elif command == "reset-emergency":
-            engine.reset_emergency(_secret("Kode pengawas"))
+        elif command == "stop":
+            if not engine.current().active:
+                raise ExamError("Zen Mode tidak sedang berjalan.")
+            print(f"Tunggu {GIVE_UP_WAIT_SEC} detik dulu. Ctrl+C kalau tidak jadi berhenti.", flush=True)
+            time.sleep(GIVE_UP_WAIT_SEC)
+            engine.stop(input(f"Masih mau berhenti? Ketik: {GIVE_UP_PHRASE}\n> "))
             _print(engine.status())
         elif command == "watch":
-            print(f"Memantau deadline: {engine.status_path}", flush=True)
+            print(f"Memantau waktu habis: {engine.status_path}", flush=True)
             last_error = None
             while True:
                 try:
@@ -105,7 +74,7 @@ def main(argv=None) -> int:
                     last_error = None
                 except ExamError as exc:
                     if str(exc) != last_error:
-                        print(f"Exam Mode: {exc}", file=sys.stderr, flush=True)
+                        print(f"Zen Mode: {exc}", file=sys.stderr, flush=True)
                         last_error = str(exc)
                 time.sleep(1)
         elif command == "policy":
@@ -114,8 +83,8 @@ def main(argv=None) -> int:
                    decision(state, app=args.app, site=args.site))
         return 0
     except ExamError as exc:
-        print(f"Exam Mode: {exc}", file=sys.stderr)
+        print(f"Zen Mode: {exc}", file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
-        print("\nDibatalkan. Menutup proses tidak mengakhiri ujian.", file=sys.stderr)
+        print("\nDibatalkan. Zen Mode yang sedang berjalan tidak berubah.", file=sys.stderr)
         return 130

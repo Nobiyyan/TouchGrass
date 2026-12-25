@@ -5,14 +5,8 @@ from .storage import ExamError
 
 
 def policy(state: State) -> dict:
-    if state.emergency_override:
-        mode = "emergency-off"
-    elif state.active:
-        mode = "exam-allowlist"
-    else:
-        mode = "focus-managed"
     return {
-        "mode": mode,
+        "mode": "exam-allowlist" if state.active else "focus-managed",
         "allow_apps": list(state.allow_apps) if state.active else [],
         "allow_sites": list(state.allow_sites) if state.active else [],
     }
@@ -22,9 +16,7 @@ def decision(state: State, *, app=None, site=None) -> dict:
     if (app is None) == (site is None):
         raise ExamError("Pilih satu identifier aplikasi atau situs.")
     mode = policy(state)["mode"]
-    if mode == "emergency-off":
-        result = "allow"
-    elif mode == "focus-managed":
+    if mode == "focus-managed":
         result = "defer"
     elif app is not None:
         result = "allow" if app.strip() in state.allow_apps else "deny"

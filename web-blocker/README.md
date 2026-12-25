@@ -132,7 +132,7 @@ Selesai:
 
 Belum / catatan teknis:
 - Belum diuji langsung di VM Xubuntu 26.04 dengan `/etc/hosts` asli, port `80`, dan browser terpasang.
-- Situs saat Mode Ujian (`exam.allow_sites`) tidak ditangani modul ini, tetapi oleh `exam-mode` lewat kebijakan Firefox.
+- Situs saat Zen Mode (`exam.allow_sites`) tidak ditangani modul ini, tetapi oleh `exam-mode` lewat kebijakan Firefox.
 - Daftar situs yang disimpan Panel Pengaturan (`settings/`) sudah dicoba terbaca dengan config sementara, tetapi belum di VM.
 - Keterbatasan metode `hosts`: pada situs **HTTPS**, pengalihan ke `127.0.0.1` akan menampilkan peringatan koneksi/SSL di browser (bukan halaman HTML `blocked.html`) kecuali dipasang sertifikat CA lokal. Mitigasi *DNS-over-HTTPS* (DoH) di browser perlu diperhatikan saat pengujian ISO.
 - Catatan khusus pengujian di Windows: sempat muncul `WARNING [WinError 5] Access is denied` pada `tgpomodoro` saat menimpa `state.json` lama; terselesaikan setelah menghapus file `state.json` lama (tidak berdampak pada sistem file Linux).

@@ -6,8 +6,8 @@ from tgsettings.model import (Draft, SettingsError, apply_patch, clean_app, clea
 RAW = {
     "timer": {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4, "break_screen": True},
     "blocklist": {"apps": ["steam"], "sites": ["youtube.com", "x.com"]},
-    "exam": {"allow_apps": ["firefox"], "allow_sites": ["upi.edu"], "duration_min": 60, "supervisor_hash": "RAHASIA"},
-    "security": {"emergency_hash": "DARURAT"},
+    "exam": {"allow_apps": ["firefox"], "allow_sites": ["upi.edu"], "duration_min": 60, "lain": "tetap"},
+    "security": {"settings_password_hash": "RAHASIA"},
     "autostart": {"max_apps": 5, "apps": []},
 }
 
@@ -40,7 +40,7 @@ class CleanPatch(unittest.TestCase):
                 clean_patch({"timer": {"focus_min": bad}})
 
     def test_forbidden_keys_are_refused(self):
-        for patch in ({"security": {"emergency_hash": ""}}, {"exam": {"supervisor_hash": ""}},
+        for patch in ({"security": {"settings_password_hash": ""}}, {"exam": {"active": True}},
                       {"timer": {"lain": 1}}, {"autostart": {}}, {"timer": 5}, [], None,
                       {"blocklist": {"sites": "youtube.com"}}):
             with self.assertRaises(SettingsError, msg=repr(patch)):
@@ -68,7 +68,7 @@ class Values(unittest.TestCase):
         new = apply_patch(RAW, {"timer": {"focus_min": 1}, "exam": {"duration_min": 90}})
         self.assertEqual(new["timer"]["focus_min"], 1)
         self.assertEqual(new["timer"]["rounds"], 4)
-        self.assertEqual(new["exam"]["supervisor_hash"], "RAHASIA")
+        self.assertEqual(new["exam"]["lain"], "tetap")
         self.assertEqual(new["security"], RAW["security"])
         self.assertEqual(RAW["timer"]["focus_min"], 25)  # aslinya tidak ikut berubah
 

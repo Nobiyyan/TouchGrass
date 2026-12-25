@@ -1,4 +1,6 @@
-"""Jendela kendali Exam Mode GTK3. Logika berasal dari ExamEngine yang sama."""
+"""Jendela Zen Mode (GTK 3). Aturan mulai, berhenti, dan waktu habis ada di ExamEngine."""
+import time
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -6,9 +8,8 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import config
+from .engine import GIVE_UP_PHRASE, GIVE_UP_WAIT_SEC, gives_up
 from .storage import ExamError
-from .security import valid_hash
-
 
 # Palet TouchGrass (sama dengan wallpaper dan Pomodoro): hijau hutan gelap + aksen lime.
 CSS = b"""
@@ -22,12 +23,19 @@ CSS = b"""
 
 window { background-color: @tg_bg; color: @tg_text; }
 label { color: @tg_text; }
-.title { font-size: 24px; font-weight: 800; color: @tg_accent; }
-scrolledwindow, scrolledwindow viewport { background-color: @tg_card; border-radius: 10px; }
-scrolledwindow label { color: @tg_muted; padding: 10px 12px; }
-entry { background-color: @tg_card; color: @tg_text; border: 1px solid @tg_line;
-        border-radius: 8px; padding: 6px 10px; caret-color: @tg_accent; }
-entry:focus { border-color: @tg_accent; }
+.tg-title { font-size: 24px; font-weight: 800; color: @tg_accent; }
+.tg-dim   { font-size: 13px; color: @tg_muted; }
+.tg-time  { font-size: 56px; font-weight: 800; font-feature-settings: "tnum"; }
+.tg-card  { background-color: @tg_card; border: 1px solid @tg_line; border-radius: 12px; padding: 12px 14px; }
+
+entry, spinbutton { background-color: @tg_card; background-image: none; color: @tg_text; caret-color: @tg_accent;
+        border: 1px solid @tg_line; border-radius: 10px; box-shadow: none; min-height: 34px; }
+entry { padding: 0 10px; }
+entry:focus, spinbutton:focus { border-color: @tg_accent; }
+entry:disabled { opacity: 0.45; }
+entry selection, spinbutton selection { background-color: @tg_accent; color: @tg_bg; }
+spinbutton entry { background: none; border: none; min-height: 32px; }
+spinbutton button { background: none; border: none; border-radius: 0; padding: 0 8px; }
 
 button { background-image: none; background-color: @tg_card; color: @tg_text;
          border: 1px solid @tg_line; border-radius: 10px; padding: 9px 14px;
@@ -42,6 +50,8 @@ button.destructive-action label { color: @tg_danger; }
 button.destructive-action:hover { background-color: alpha(@tg_danger, 0.15); }
 """
 
+REOPEN_FIREFOX = "Buka ulang Firefox supaya semua situs bisa dibuka lagi."
+
 
 def _load_css():
     provider = Gtk.CssProvider()
@@ -54,132 +64,152 @@ def _load_css():
     )
 
 
-class ExamWindow(Gtk.Window):
+def _style(widget, *names):
+    for name in names:
+        widget.get_style_context().add_class(name)
+    return widget
+
+
+def _label(*names, text="", **props):
+    return _style(Gtk.Label(label=text, **{"xalign": 0, "wrap": True, **props}), *names)
+
+
+def _button(text, on_click, *names):
+    button = _style(Gtk.Button(label=text), *names)
+    button.connect("clicked", on_click)
+    return button
+
+
+class ZenWindow(Gtk.Window):
     def __init__(self, engine):
-        super().__init__(title="TouchGrass OS — Mode Ujian")
+        super().__init__(title="Zen Mode", icon_name="security-high")
         self.engine = engine
-        self.set_default_size(510, 440)
-        self.set_border_width(20)
-        self.set_resizable(True)
+        self._running = False
+        self._default_min = None  # durasi dari Pengaturan yang terakhir dipasang ke kolom Lama
+        self._unlock_at = None  # kapan kalimat boleh diketik; None = tidak sedang mau berhenti
+
+        self.message = _label()
+        self.minutes = Gtk.SpinButton.new_with_range(1, config.MAX_DURATION_MIN, 5)
+        self.minutes.set_numeric(True)
+        self.duration = Gtk.Box(spacing=10)
+        self.duration.pack_start(_label(text="Lama"), False, False, 0)
+        self.duration.pack_start(self.minutes, False, False, 0)
+        self.duration.pack_start(_label("tg-dim", text="menit"), False, False, 0)
+        self.countdown = _label("tg-time", xalign=0.5, wrap=False)
+        self.details = _label("tg-card", yalign=0)
+        self.note = _label("tg-dim")
+        self.start_button = _button("Mulai", self._on_start, "suggested-action")
+        self.stop_button = _button("Berhenti", self._on_stop)
+
+        self.wait = _label()
+        self.phrase = Gtk.Entry()
+        self.phrase.connect("changed", lambda _e: self.give_up_button.set_sensitive(gives_up(self.phrase.get_text())))
+        self.phrase.connect("activate", self._on_give_up)
+        self.give_up_button = _button("Berhenti", self._on_give_up, "destructive-action")
+        buttons = Gtk.Box(spacing=10, homogeneous=True)
+        buttons.pack_start(self.give_up_button, True, True, 0)
+        buttons.pack_start(_button("Lanjut Zen Mode", self._on_continue, "suggested-action"), True, True, 0)
+        self.give_up = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        for widget in (self.wait, self.phrase, buttons):
+            self.give_up.pack_start(widget, False, False, 0)
+
+        self.feedback = _label()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for widget in (_label("tg-title", text="Zen Mode"), self.message, self.duration, self.countdown,
+                       self.details, self.note, self.start_button, self.stop_button, self.give_up, self.feedback):
+            box.pack_start(widget, widget is self.details, True, 0)
+        box.show_all()
         self.add(box)
-        header = Gtk.Label(label="Mode Ujian")
-        header.set_xalign(0)
-        header.get_style_context().add_class("title")
-        box.pack_start(header, False, False, 0)
-        self.status_label = Gtk.Label()
-        self.status_label.set_xalign(0)
-        self.status_label.set_line_wrap(True)
-        box.pack_start(self.status_label, False, False, 0)
-        self.countdown = Gtk.Label()
-        box.pack_start(self.countdown, False, False, 5)
-        self.details = Gtk.Label()
-        self.details.set_xalign(0)
-        self.details.set_line_wrap(True)
-        self.details.set_selectable(True)
-        self.details.set_can_focus(False)  # tanpa ini teksnya langsung ter-blok saat jendela dibuka
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_min_content_height(110)
-        scroll.add(self.details)
-        box.pack_start(scroll, True, True, 0)
-
-        self.start_button = self._button("Mulai ujian", "start", "Kode pengawas", "suggested-action")
-        self.end_button = self._button("Akhiri ujian", "end", "Kode pengawas")
-        self.emergency_button = self._button("Kode darurat", "emergency", "Kode darurat", "destructive-action")
-        self.reset_button = self._button("Akhiri override darurat", "reset_emergency", "Kode pengawas")
-        for button in (self.start_button, self.end_button, self.emergency_button, self.reset_button):
-            box.pack_start(button, False, False, 0)
-
-        self.feedback = Gtk.Label()
-        self.feedback.set_xalign(0)
-        self.feedback.set_line_wrap(True)
-        box.pack_start(self.feedback, False, False, 0)
+        self.set_default_size(480, 480)
+        self.set_border_width(20)
         self.connect("destroy", Gtk.main_quit)
         self.refresh()
         GLib.timeout_add_seconds(1, self.refresh)
 
-    def _button(self, title, action, code_label, style=None):
-        button = Gtk.Button(label=title)
-        if style:
-            button.get_style_context().add_class(style)
-        button.connect("clicked", self.on_action, action, code_label)
-        return button
-
+    # ---------- tampilan ----------
     def refresh(self):
         try:
-            # Commit waktu habis; state efektif tetap diperhitungkan pembaca
-            # walaupun proses ini ditutup.
-            self.engine.refresh()
+            self.engine.refresh()  # catat waktu habis ke file
             state = self.engine.status()
-            active, override = state["active"], state["emergency_override"]
-            try:
-                supervisor_hash, emergency_hash = config.load_hashes(self.engine.config_path)
-                supervisor_ready, emergency_ready = valid_hash(supervisor_hash), valid_hash(emergency_hash)
-            except ExamError:
-                supervisor_ready = emergency_ready = False
-            try:
-                cfg = config.load(self.engine.config_path)
-                ready = cfg.codes_ready
-                duration = state["duration_min"] if active else cfg.duration_min
-                apps = state["allow_apps"] if active else cfg.allow_apps
-                sites = state["allow_sites"] if active else cfg.allow_sites
-                extra = "" if ready else "\nKode belum siap. Jalankan set-codes di lingkungan pengembangan."
-                self.details.set_text(
-                    f"Durasi: {duration} menit\nAplikasi diizinkan: {', '.join(apps) or '(kosong)'}\n"
-                    f"Situs diizinkan: {', '.join(sites) or '(kosong)'}{extra}"
-                )
-            except ExamError as exc:
-                ready = False
-                self.details.set_text(str(exc))
-            remaining = state["remaining_sec"]
-            hours, rest = divmod(remaining, 3600)
-            minutes, seconds = divmod(rest, 60)
-            self.countdown.set_markup(f'<span font_desc="Sans Bold 36">{hours:02d}:{minutes:02d}:{seconds:02d}</span>')
-            message = (
-                "Override darurat aktif — semua pembatasan ujian dilepas."
-                if override else "Ujian aktif — hanya aplikasi dan situs yang diizinkan yang bisa dibuka."
-                if active else "Ujian selesai (waktu habis)." if state["end_reason"] == "expired"
-                else "Mode Ujian tidak aktif."
-            )
-            self.status_label.set_text(message)
-            self.start_button.set_sensitive(ready and not active)
-            self.end_button.set_sensitive(supervisor_ready and active)
-            self.emergency_button.set_sensitive(emergency_ready and not override)
-            self.reset_button.set_sensitive(supervisor_ready and override)
+            active = state["active"]
+            cfg = None if active else config.load(self.engine.config_path)
         except ExamError as exc:
-            self.status_label.set_text(f"Gagal membaca/menyimpan status: {exc}")
-            self.countdown.set_text("—")
-            self.details.set_text("Periksa izin file atau hubungi pengelola VM. Jangan hapus status ujian.")
-            for button in (self.start_button, self.end_button, self.emergency_button, self.reset_button):
-                button.set_sensitive(False)
+            self._show(self.message)
+            self.message.set_text(f"Zen Mode tidak bisa dibuka: {exc}")
+            return True
+
+        if self._running and not active and state["end_reason"] == "expired":
+            self.feedback.set_text(f"Waktunya habis. {REOPEN_FIREFOX}")
+        self._running = active
+        if not active:
+            self._unlock_at = None
+            if cfg.duration_min != self._default_min:
+                self._default_min = cfg.duration_min
+                self.minutes.set_value(cfg.duration_min)
+        apps, sites = ((state["allow_apps"], state["allow_sites"]) if active else (cfg.allow_apps, cfg.allow_sites))
+        self.details.set_text(f"Aplikasi: {', '.join(apps) or '(tidak ada)'}\n\nSitus: {', '.join(sites) or '(tidak ada)'}")
+
+        if self._unlock_at is not None:
+            self._show(self.message, self.countdown, self.give_up)
+            self.message.set_text("Berhenti sebelum waktunya?")
+            self._refresh_wait()
+        elif active:
+            self._show(self.message, self.countdown, self.details, self.note, self.stop_button)
+            self.message.set_text("Sedang berjalan. Hanya aplikasi dan situs ini yang bisa dibuka.")
+            self.note.set_text("Jendela ini boleh ditutup, waktunya tetap berjalan.")
+        else:
+            self._show(self.message, self.duration, self.details, self.note, self.start_button)
+            self.message.set_text("Selama Zen Mode, hanya aplikasi dan situs ini yang bisa dibuka.")
+            self.note.set_text("Aplikasi lain ditutup saat mulai, jadi simpan dulu pekerjaanmu.\n"
+                               "Daftarnya bisa diubah di Pengaturan TouchGrass.")
+        minutes, seconds = divmod(state["remaining_sec"], 60)
+        self.countdown.set_text(f"{minutes // 60:02d}:{minutes % 60:02d}:{seconds:02d}")
         return True
 
-    def on_action(self, _button, action, code_label):
-        dialog = Gtk.Dialog(title=code_label, transient_for=self, modal=True)
-        dialog.add_button("Batal", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Konfirmasi", Gtk.ResponseType.OK)
-        dialog.set_default_response(Gtk.ResponseType.OK)
-        prompt = Gtk.Entry()
-        prompt.set_visibility(False)
-        prompt.set_activates_default(True)
-        prompt.set_placeholder_text(code_label)
-        content = dialog.get_content_area()
-        content.set_border_width(12)
-        content.add(prompt)
-        dialog.show_all()
-        response = dialog.run()
-        code = prompt.get_text()
-        prompt.set_text("")
-        dialog.destroy()
-        if response != Gtk.ResponseType.OK:
-            return
+    def _show(self, *visible):
+        for widget in (self.message, self.duration, self.countdown, self.details, self.note,
+                       self.start_button, self.stop_button, self.give_up):
+            widget.set_visible(widget in visible)
+
+    def _refresh_wait(self):
+        left = round(self._unlock_at - time.monotonic())
+        ready = left <= 0
+        self.wait.set_text(f"Masih mau berhenti? Ketik: {GIVE_UP_PHRASE}" if ready
+                           else f"Tunggu {left} detik dulu, siapa tahu cuma kepikiran sebentar.")
+        if ready and not self.phrase.get_sensitive():
+            self.phrase.set_sensitive(True)
+            self.phrase.grab_focus()
+
+    # ---------- tombol ----------
+    def _on_start(self, _button):
+        self.minutes.update()  # angka yang baru diketik belum dibaca GTK sebelum ini
+        self.feedback.set_text("")
         try:
-            getattr(self.engine, action)(code)
-            self.feedback.set_text("Perintah berhasil.")
+            self.engine.start(self.minutes.get_value_as_int())
         except ExamError as exc:
             self.feedback.set_text(str(exc))
-        finally:
-            self.refresh()
+        self.refresh()
+
+    def _on_stop(self, _button):
+        self._unlock_at = time.monotonic() + GIVE_UP_WAIT_SEC
+        self.phrase.set_text("")
+        self.phrase.set_sensitive(False)
+        self.give_up_button.set_sensitive(False)
+        self.feedback.set_text("")
+        self.refresh()
+
+    def _on_continue(self, _button):
+        self._unlock_at = None
+        self.feedback.set_text("")
+        self.refresh()
+
+    def _on_give_up(self, _widget):
+        try:
+            self.engine.stop(self.phrase.get_text())
+            self.feedback.set_text(f"Zen Mode dihentikan. {REOPEN_FIREFOX}")
+        except ExamError as exc:
+            self.feedback.set_text(str(exc))
+        self.refresh()
 
 
 def run(engine) -> int:
@@ -187,7 +217,6 @@ def run(engine) -> int:
     if not initialized:
         raise ExamError("Sesi desktop GTK tidak tersedia. Gunakan CLI untuk pengembangan.")
     _load_css()
-    window = ExamWindow(engine)
-    window.show_all()
+    ZenWindow(engine).show()
     Gtk.main()
     return 0

@@ -1,7 +1,7 @@
 """Daftar aplikasi terpasang dari file .desktop, untuk dicentang di Pengaturan.
 
 Yang disimpan ke config adalah nama program dari baris Exec= (mis. "firefox"),
-aturan yang sama dengan penegak Mode Ujian (exam-mode/tgexam/enforce.py).
+aturan yang sama dengan penegak Zen Mode (exam-mode/tgexam/enforce.py).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ DESKTOP_DIRS = (
 # TouchGrass sendiri berjalan sebagai python3, jadi ikut tersaring.
 WRAPPERS = {"sh", "bash", "python3", "python", "exo-open", "xdg-open", "gtk-launch",
             "pkexec", "sudo", "flatpak", "snap", "gio"}
-# Bagian desktop: menutupnya merusak sesi, dan saat ujian selalu diizinkan.
+# Bagian desktop: menutupnya merusak sesi, dan saat Zen Mode selalu diizinkan.
 DESKTOP_CORE = {"thunar", "xfdesktop", "xfce4-panel", "xfwm4", "xfce4-session"}
 
 

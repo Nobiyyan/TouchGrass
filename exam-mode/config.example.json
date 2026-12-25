@@ -12,12 +12,10 @@
   "exam": {
     "allow_apps": ["mousepad", "firefox"],
     "allow_sites": ["example.org"],
-    "duration_min": 60,
-    "supervisor_hash": ""
+    "duration_min": 60
   },
   "security": {
-    "settings_password_hash": "",
-    "emergency_hash": ""
+    "settings_password_hash": ""
   },
   "autostart": {
     "max_apps": 5,

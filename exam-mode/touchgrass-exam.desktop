@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=TouchGrass Mode Ujian
-Comment=Kunci laptop ke aplikasi dan situs yang diizinkan selama ujian
+Name=TouchGrass Zen Mode
+Comment=Hanya aplikasi dan situs pilihan yang bisa dibuka sampai waktunya habis
 Exec=python3 -m tgexam
 Path=/opt/touchgrass/exam-mode
 Icon=security-high

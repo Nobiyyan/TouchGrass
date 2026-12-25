@@ -6,7 +6,7 @@ Dipakai dua kali: oleh GUI supaya kesalahan langsung kelihatan, dan oleh save.py
 Bentuk perubahan (patch) yang boleh dikirim GUI:
 {"timer": {...}, "blocklist": {"apps": [...], "sites": [...]},
  "exam": {"allow_apps": [...], "allow_sites": [...], "duration_min": 60}}
-Bagian lain di config.json (hash kode, autostart, dst.) tidak pernah disentuh.
+Bagian lain di config.json (security, autostart, dst.) tidak pernah disentuh.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ TIMER_LIMITS = {
     "long_break_min": (1, 120, 15),
     "rounds": (1, 12, 4),
 }
-EXAM_DURATION = (1, 1440, 60)  # batas yang sama dengan exam-mode
+EXAM_DURATION = (1, 1440, 60)  # Zen Mode; batas yang sama dengan exam-mode
 MAX_ITEMS = 500
 
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -89,7 +89,7 @@ def clean_patch(patch) -> dict:
                     raise SettingsError("break_screen harus true atau false.")
                 out[key] = value
             elif section == "exam" and key == "duration_min":
-                out[key] = _clean_int(value, EXAM_DURATION, "Durasi ujian")
+                out[key] = _clean_int(value, EXAM_DURATION, "Durasi Zen Mode")
             elif (section, key) in (("blocklist", "sites"), ("exam", "allow_sites")):
                 out[key] = _clean_list(value, clean_site, "Daftar situs")
             elif (section, key) in (("blocklist", "apps"), ("exam", "allow_apps")):

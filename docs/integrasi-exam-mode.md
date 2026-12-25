@@ -1,5 +1,8 @@
 # Usulan Integrasi Exam Mode — Arkan
 
+> **Arsip.** Sejak 26 Desember 2026 Mode Ujian menjadi Zen Mode tanpa kode pengawas dan
+> kode darurat. Yang berlaku: [kontrak.md](kontrak.md) dan [README exam-mode](../exam-mode/README.md).
+
 **Status: kandidat implementasi; perlu disepakati pemilik modul.**
 Acuan resmi: [kontrak.md](kontrak.md) pada main commit `6eff37c`.
 Usulan kompatibel dengan aturan tambahan branch `fursan` (PR #1) bahwa

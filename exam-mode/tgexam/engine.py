@@ -1,4 +1,7 @@
-"""Siklus ujian persisten. Tidak menulis state Pomodoro atau menjalankan blokir OS."""
+"""Siklus Zen Mode yang tersimpan di file, jadi tetap berjalan walau jendela ditutup atau laptop restart.
+
+Tidak menulis state Pomodoro dan tidak memblokir apa pun; itu tugas enforce.py.
+"""
 from __future__ import annotations
 
 import math
@@ -8,10 +11,12 @@ from pathlib import Path
 
 from . import config
 from .paths import config_path, exam_path
-from .security import verify
 from .storage import ExamError, exclusive_lock, read_object, write_object
 
 STATE_VERSION = 1
+# Berhenti sebelum waktunya sengaja dibuat repot. Jedanya dijalankan jendela dan CLI, kalimatnya diperiksa stop().
+GIVE_UP_WAIT_SEC = 30
+GIVE_UP_PHRASE = "saya menyerah"
 
 
 @dataclass(frozen=True)
@@ -23,7 +28,6 @@ class State:
     duration_min: int = 0
     allow_apps: tuple[str, ...] = ()
     allow_sites: tuple[str, ...] = ()
-    emergency_override: bool = False
     end_reason: str | None = None
     updated_at: int | None = None
 
@@ -42,37 +46,40 @@ class State:
 
 def parse_state(raw: dict) -> State:
     if not raw:
-        raise ExamError("Status ujian kosong; periksa file sebelum melanjutkan.")
+        raise ExamError("Status Zen Mode kosong; periksa file sebelum melanjutkan.")
     try:
         state = State(
             version=raw["version"], active=raw["active"],
             started_at=raw["started_at"], ends_at=raw["ends_at"], duration_min=raw["duration_min"],
             allow_apps=config.string_list(raw["allow_apps"], "allow_apps"),
             allow_sites=config.site_list(raw["allow_sites"]),
-            emergency_override=raw["emergency_override"], end_reason=raw["end_reason"],
-            updated_at=raw["updated_at"],
+            end_reason=raw["end_reason"], updated_at=raw["updated_at"],
         )
         if type(state.version) is not int or state.version != STATE_VERSION:
             raise ValueError("versi status")
-        if type(state.active) is not bool or type(state.emergency_override) is not bool:
-            raise ValueError("flag aktif/darurat")
+        if type(state.active) is not bool:
+            raise ValueError("flag aktif")
         if type(state.duration_min) is not int or state.duration_min < 0:
             raise ValueError("durasi")
         for stamp in (state.started_at, state.ends_at, state.updated_at):
             if stamp is not None and (type(stamp) is not int or stamp < 0):
                 raise ValueError("timestamp")
-        if state.end_reason not in (None, "expired", "supervisor", "emergency"):
+        if state.end_reason not in (None, "expired", "stopped"):
             raise ValueError("alasan akhir")
         if state.active:
             if (
-                state.emergency_override or state.end_reason is not None or state.started_at is None
+                state.end_reason is not None or state.started_at is None
                 or state.ends_at is None or state.ends_at <= state.started_at
                 or state.updated_at is None or not 1 <= state.duration_min <= config.MAX_DURATION_MIN
             ):
                 raise ValueError("status aktif tidak konsisten")
         return state
     except (KeyError, TypeError, ValueError, ExamError) as exc:
-        raise ExamError(f"Status ujian tidak valid ({exc}); jangan hapus sembarang.") from exc
+        raise ExamError(f"Status Zen Mode tidak valid ({exc}).") from exc
+
+
+def gives_up(phrase: str) -> bool:
+    return " ".join(phrase.split()).lower() == GIVE_UP_PHRASE
 
 
 class ExamEngine:
@@ -112,71 +119,36 @@ class ExamEngine:
                 self._write(state)
             return state
 
-    def start(self, code: str) -> State:
+    def start(self, minutes: int | None = None) -> State:
+        """Mulai sekarang. Tanpa `minutes`, durasi diambil dari config."""
         with exclusive_lock(self.status_path):
-            now = self.clock()
-            state = self._read().effective(now)
-            if state.active:
-                raise ExamError("Ujian sudah aktif; tidak dapat dimulai ulang.")
+            if self._read().effective(self.clock()).active:
+                raise ExamError("Zen Mode sudah berjalan.")
             cfg = config.load(self.config_path)
-            if not cfg.codes_ready:
-                raise ExamError("Konfigurasikan kedua kode dengan format hash yang didukung.")
-            config.check_supervisor(cfg, code)
-            now = self.clock()
+            minutes = cfg.duration_min if minutes is None else config.duration(minutes)
+            now = int(self.clock())
             state = State(
-                active=True, started_at=int(now), ends_at=math.ceil(now + cfg.duration_min * 60),
-                duration_min=cfg.duration_min, allow_apps=cfg.allow_apps,
-                allow_sites=cfg.allow_sites, updated_at=int(now),
+                active=True, started_at=now, ends_at=now + minutes * 60, duration_min=minutes,
+                allow_apps=cfg.allow_apps, allow_sites=cfg.allow_sites, updated_at=now,
             )
             self._write(state)
             return state
 
-    def end(self, code: str) -> State:
-        with exclusive_lock(self.status_path):
-            now = self.clock()
-            old = self._read()
-            state = old.effective(now)
-            if not state.active:
-                if old != state:
-                    self._write(state)
-                raise ExamError("Tidak ada ujian yang aktif.")
-            config.check_supervisor_hash(config.load_hashes(self.config_path)[0], code)
-            state = replace(state, active=False, end_reason="supervisor", updated_at=int(now))
-            self._write(state)
-            return state
-
-    def emergency(self, code: str) -> State:
-        with exclusive_lock(self.status_path):
-            now = self.clock()
-            emergency_hash = config.load_hashes(self.config_path)[1]
-            if not verify(code, emergency_hash):
-                raise ExamError("Kode darurat salah atau belum dikonfigurasi.")
-            state = replace(
-                self._read().effective(now), active=False, emergency_override=True,
-                end_reason="emergency", updated_at=int(now),
-            )
-            self._write(state)
-            return state
-
-    def reset_emergency(self, code: str) -> State:
+    def stop(self, phrase: str) -> State:
+        """Berhenti sebelum waktunya, hanya kalau kalimatnya diketik benar."""
         with exclusive_lock(self.status_path):
             now = self.clock()
             state = self._read().effective(now)
-            if not state.emergency_override:
-                raise ExamError("Override darurat tidak sedang aktif.")
-            config.check_supervisor_hash(config.load_hashes(self.config_path)[0], code)
-            state = replace(state, emergency_override=False, updated_at=int(now))
+            if not state.active:
+                raise ExamError("Zen Mode tidak sedang berjalan.")
+            if not gives_up(phrase):
+                raise ExamError(f"Kalimatnya belum pas. Ketik: {GIVE_UP_PHRASE}")
+            state = replace(state, active=False, end_reason="stopped", updated_at=int(now))
             self._write(state)
             return state
 
     def configure(self, **options):
         with exclusive_lock(self.status_path):
             if self._read().effective(self.clock()).active:
-                raise ExamError("Konfigurasi ujian tidak dapat diubah saat ujian aktif.")
+                raise ExamError("Pengaturan tidak bisa diubah selama Zen Mode berjalan.")
             return config.configure(self.config_path, **options)
-
-    def set_codes(self, supervisor: str, emergency: str, *, old_supervisor="") -> None:
-        with exclusive_lock(self.status_path):
-            if self._read().effective(self.clock()).active:
-                raise ExamError("Kode tidak dapat diubah saat ujian aktif.")
-            config.set_codes(self.config_path, supervisor, emergency, old_supervisor=old_supervisor)

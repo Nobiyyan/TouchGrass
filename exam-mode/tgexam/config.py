@@ -1,13 +1,12 @@
-"""Hanya mengelola exam dan security.emergency_hash; section lain dipertahankan."""
+"""Hanya mengelola section exam (dipakai Zen Mode); section lain dipertahankan."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .paths import config_path
-from .security import make_hash, valid_hash, verify
 from .storage import ExamError, exclusive_lock, read_object, write_object
 
 MAX_DURATION_MIN = 1440  # batas lokal yang diusulkan (24 jam)
@@ -47,7 +46,7 @@ def site_list(value) -> tuple[str, ...]:
 
 def duration(value) -> int:
     if type(value) is not int or not 1 <= value <= MAX_DURATION_MIN:
-        raise ExamError(f"exam.duration_min harus bilangan bulat 1–{MAX_DURATION_MIN}.")
+        raise ExamError(f"Durasi harus bilangan bulat 1–{MAX_DURATION_MIN} menit.")
     return value
 
 
@@ -56,12 +55,6 @@ class ExamConfig:
     duration_min: int
     allow_apps: tuple[str, ...]
     allow_sites: tuple[str, ...]
-    supervisor_hash: str = field(repr=False)
-    emergency_hash: str = field(repr=False)
-
-    @property
-    def codes_ready(self) -> bool:
-        return valid_hash(self.supervisor_hash) and valid_hash(self.emergency_hash)
 
 
 def _section(data: dict, key: str) -> dict:
@@ -71,28 +64,12 @@ def _section(data: dict, key: str) -> dict:
     return value
 
 
-def _hashes(data: dict) -> tuple[str, str]:
-    exam, security = _section(data, "exam"), _section(data, "security")
-    supervisor, emergency = exam.get("supervisor_hash", ""), security.get("emergency_hash", "")
-    if not isinstance(supervisor, str) or not isinstance(emergency, str):
-        raise ExamError("Hash kode harus berupa string.")
-    return supervisor, emergency
-
-
-def load_hashes(path: Path) -> tuple[str, str]:
-    # Jalur keluar tidak bergantung pada validitas durasi/allowlist yang
-    # mungkin terubah dari Settings. JSON dan hash tetap harus valid.
-    return _hashes(read_object(path))
-
-
 def from_object(data: dict) -> ExamConfig:
     exam = _section(data, "exam")
-    supervisor, emergency = _hashes(data)
     return ExamConfig(
         duration(exam.get("duration_min", 60)),
         string_list(exam.get("allow_apps", []), "exam.allow_apps"),
         site_list(exam.get("allow_sites", [])),
-        supervisor, emergency,
     )
 
 
@@ -100,22 +77,11 @@ def load(path: Path | None = None) -> ExamConfig:
     return from_object(read_object(path or config_path()))
 
 
-def check_supervisor_hash(encoded: str, code: str) -> None:
-    if not verify(code, encoded):
-        raise ExamError("Kode pengawas salah atau belum dikonfigurasi.")
-
-
-def check_supervisor(config: ExamConfig, code: str) -> None:
-    check_supervisor_hash(config.supervisor_hash, code)
-
-
-def configure(path: Path, *, minutes=None, apps=None, sites=None, supervisor_code="") -> ExamConfig:
+def configure(path: Path, *, minutes=None, apps=None, sites=None) -> ExamConfig:
     """Baca-modifikasi-tulis, tidak mengganti section milik modul lain."""
     with exclusive_lock(path):
         raw = read_object(path)
-        cfg = from_object(raw)
-        if cfg.supervisor_hash:
-            check_supervisor(cfg, supervisor_code)
+        from_object(raw)  # config yang sudah rusak tidak ditimpa
         raw.setdefault("exam", {})
         if minutes is not None:
             raw["exam"]["duration_min"] = duration(minutes)
@@ -126,18 +92,3 @@ def configure(path: Path, *, minutes=None, apps=None, sites=None, supervisor_cod
         new = from_object(raw)
         write_object(path, raw)
         return new
-
-
-def set_codes(path: Path, supervisor: str, emergency: str, *, old_supervisor="") -> None:
-    if supervisor == emergency:
-        raise ExamError("Kode pengawas dan kode darurat harus berbeda.")
-    with exclusive_lock(path):
-        raw = read_object(path)
-        cfg = from_object(raw)
-        if cfg.supervisor_hash:
-            check_supervisor(cfg, old_supervisor)
-        supervisor_hash = make_hash(supervisor)
-        emergency_hash = make_hash(emergency)
-        raw.setdefault("exam", {})["supervisor_hash"] = supervisor_hash
-        raw.setdefault("security", {})["emergency_hash"] = emergency_hash
-        write_object(path, raw)

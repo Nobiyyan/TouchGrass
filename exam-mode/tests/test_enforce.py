@@ -90,11 +90,11 @@ class SitePolicyTest(unittest.TestCase):
 
 class EnforceOnceTest(unittest.TestCase):
     def _engine(self, **state):
-        base = dict(active=False, emergency_override=False, allow_apps=(), allow_sites=())
+        base = dict(active=False, allow_apps=(), allow_sites=())
         base.update(state)
         return SimpleNamespace(current=lambda: SimpleNamespace(**base))
 
-    def test_ujian_aktif(self):
+    def test_zen_berjalan(self):
         with mock.patch.object(enforce, "apply_site_policy", return_value=True) as apply_, \
              mock.patch.object(enforce, "kill_matching", return_value=[]) as kill, \
              mock.patch.object(enforce, "blocked_names", return_value={"xfce4-terminal"}):
@@ -103,17 +103,11 @@ class EnforceOnceTest(unittest.TestCase):
         kill.assert_any_call({"firefox"})  # Firefox ditutup sekali supaya kebijakan berlaku
         kill.assert_any_call({"xfce4-terminal"})
 
-    def test_override_darurat_melepas_semua(self):
+    def test_tidak_berjalan(self):
         with mock.patch.object(enforce, "remove_site_policy", return_value=True) as remove, \
              mock.patch.object(enforce, "kill_matching") as kill:
-            self.assertFalse(enforce.enforce_once(self._engine(active=True, emergency_override=True)))
-        remove.assert_called_once()
-        kill.assert_not_called()
-
-    def test_tidak_aktif(self):
-        with mock.patch.object(enforce, "remove_site_policy", return_value=False), \
-             mock.patch.object(enforce, "kill_matching") as kill:
             self.assertFalse(enforce.enforce_once(self._engine()))
+        remove.assert_called_once()
         kill.assert_not_called()
 
 

@@ -16,17 +16,12 @@ except ImportError:
     raise unittest.SkipTest("fcntl hanya ada di Linux")
 
 from tgsettings import client
-from tgsettings.save import EXAM_MODE_DIR
-
-sys.path.insert(0, str(EXAM_MODE_DIR))
-from tgexam.security import make_hash  # noqa: E402
 
 RAW = {
     "timer": {"focus_min": 25, "break_screen": True, "catatan": "jangan hilang"},
     "blocklist": {"apps": [], "sites": ["x.com"]},
-    "exam": {"allow_apps": ["firefox"], "allow_sites": ["upi.edu"], "duration_min": 60,
-             "supervisor_hash": make_hash("pengawas123")},
-    "security": {"emergency_hash": "DARURAT"},
+    "exam": {"allow_apps": ["firefox"], "allow_sites": ["upi.edu"], "duration_min": 60},
+    "security": {"settings_password_hash": "RAHASIA"},
 }
 
 
@@ -44,8 +39,8 @@ class Save(unittest.TestCase):
     def read(self):
         return json.loads(self.config.read_text(encoding="utf-8"))
 
-    def refused(self, patch, code, word):
-        ok, message = client.send(patch, code)
+    def refused(self, patch, word):
+        ok, message = client.send(patch)
         self.assertFalse(ok)
         self.assertIn(word, message)
         self.assertEqual(self.read(), RAW)
@@ -61,28 +56,25 @@ class Save(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["config.json", "config.json.lock"])
 
     def test_helper_validates_again(self):
-        self.refused({"security": {"emergency_hash": ""}}, "", "tidak boleh diubah")
-        self.refused({"exam": {"supervisor_hash": ""}}, "pengawas123", "tidak boleh diubah")
-        self.refused({"timer": {"focus_min": 0}}, "", "harus angka")
+        self.refused({"security": {"settings_password_hash": ""}}, "tidak boleh diubah")
+        self.refused({"exam": {"active": True}}, "tidak boleh diubah")
+        self.refused({"timer": {"focus_min": 0}}, "harus angka")
 
-    def test_exam_needs_supervisor_code(self):
-        self.refused({"exam": {"duration_min": 90}}, "", "Kode pengawas salah")
-        self.refused({"exam": {"duration_min": 90}}, "salah", "Kode pengawas salah")
-        ok, message = client.send({"exam": {"duration_min": 90}}, "pengawas123")
+    def test_zen_settings_need_no_code(self):
+        ok, message = client.send({"exam": {"duration_min": 90, "allow_apps": ["firefox", "gimp"]}})
         self.assertTrue(ok, message)
-        self.assertEqual(self.read()["exam"]["duration_min"], 90)
-        self.assertEqual(self.read()["exam"]["supervisor_hash"], RAW["exam"]["supervisor_hash"])
+        self.assertEqual(self.read()["exam"], {**RAW["exam"], "duration_min": 90, "allow_apps": ["firefox", "gimp"]})
 
-    def test_exam_section_locked_while_running(self):
+    def test_zen_settings_locked_while_running(self):
         for state in (json.dumps({"active": True, "ends_at": time.time() + 600}), json.dumps({"active": True}), "{rusak"):
             self.exam.write_text(state, encoding="utf-8")
-            self.refused({"exam": {"duration_min": 90}}, "pengawas123", "Ujian sedang berlangsung")
-        self.assertTrue(client.send({"timer": {"focus_min": 2}})[0])  # yang bukan ujian tetap boleh
+            self.refused({"exam": {"duration_min": 90}}, "Zen Mode sedang berjalan")
+        self.assertTrue(client.send({"timer": {"focus_min": 2}})[0])  # yang bukan Zen Mode tetap boleh
 
-    def test_finished_exam_does_not_lock(self):
+    def test_finished_zen_does_not_lock(self):
         for state in ({"active": False}, {"active": True, "ends_at": time.time() - 5}):
             self.exam.write_text(json.dumps(state), encoding="utf-8")
-            self.assertTrue(client.send({"exam": {"allow_sites": [f"a{len(state)}.com"]}}, "pengawas123")[0])
+            self.assertTrue(client.send({"exam": {"allow_sites": [f"a{len(state)}.com"]}})[0])
 
     def test_corrupt_config_is_never_overwritten(self):
         self.config.write_text("{rusak", encoding="utf-8")
@@ -106,10 +98,10 @@ class Pkexec(unittest.TestCase):
                                    (1, False, "alasannya")):
                 done = subprocess.CompletedProcess([], code, "", "baris lain\nalasannya\n")
                 with mock.patch("subprocess.run", return_value=done) as run:
-                    result = client.send({}, "kode-rahasia")
+                    result = client.send({})
                 self.assertEqual(result[0], ok)
                 self.assertIn(word, result[1])
-                self.assertEqual(run.call_args.args[0], ["pkexec", client.HELPER])  # kode tidak lewat argumen
+                self.assertEqual(run.call_args.args[0], ["pkexec", client.HELPER])
 
 
 if __name__ == "__main__":

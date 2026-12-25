@@ -24,21 +24,15 @@ def load_raw() -> dict:
     return raw
 
 
-def needs_supervisor_code(raw: dict) -> bool:
-    exam = raw.get("exam")
-    return isinstance(exam, dict) and bool(exam.get("supervisor_hash"))
-
-
 def _command() -> list[str]:
     if "TOUCHGRASS_CONFIG" in os.environ:  # uji coba tanpa root: tulis langsung ke file itu
         return [sys.executable, "-m", "tgsettings.save"]
     return ["pkexec", HELPER]
 
 
-def send(patch: dict, code: str = "") -> tuple[bool, str]:
+def send(patch: dict) -> tuple[bool, str]:
     """(berhasil, pesan). Menunggu dialog kata sandi, jadi panggil dari thread."""
-    # Kode pengawas lewat stdin, bukan argumen, supaya tidak terlihat di daftar proses.
-    request = json.dumps({"patch": patch, "supervisor_code": code})
+    request = json.dumps({"patch": patch})
     try:
         done = subprocess.run(_command(), input=request, capture_output=True, text=True, cwd=ROOT)
     except OSError as exc:

@@ -46,7 +46,7 @@ echo "[4/6] Folder dan config bersama (lihat docs/kontrak.md)"
 # 1777: semua user boleh menulis state.json, hanya pemilik file yang boleh menghapus.
 echo 'd /run/touchgrass 1777 root root -' > /usr/lib/tmpfiles.d/touchgrass.conf
 mkdir -p /opt/touchgrass /etc/touchgrass /var/lib/touchgrass
-# exam.json ditulis jendela Mode Ujian yang jalan sebagai user biasa, dan harus bertahan
+# exam.json ditulis jendela Zen Mode yang jalan sebagai user biasa, dan harus bertahan
 # setelah reboot. 1777 sama seperti /run/touchgrass. Penegak (root) hanya membaca.
 chmod 1777 /var/lib/touchgrass
 # blocklist.sites = daftar situs bawaan dari web-blocker/default_sites.json (Nawab).
@@ -66,10 +66,9 @@ cat > /etc/touchgrass/config.json <<'EOF'
   "exam": {
     "allow_apps": ["firefox", "mousepad", "libreoffice", "atril"],
     "allow_sites": ["upi.edu", "wikipedia.org"],
-    "duration_min": 60,
-    "supervisor_hash": ""
+    "duration_min": 60
   },
-  "security": {"settings_password_hash": "", "emergency_hash": ""},
+  "security": {"settings_password_hash": ""},
   "autostart": {"max_apps": 5, "apps": []}
 }
 EOF
@@ -96,33 +95,15 @@ if [ -f "$POMO_DESKTOP" ]; then
     echo "  + launcher pomodoro (menu + autostart)"
 fi
 
-# Mode Ujian: kode demo, launcher di menu, dan service penegak (root).
+# Zen Mode: launcher di menu dan service penegak (root). Foldernya exam-mode karena nama awalnya Mode Ujian.
 EXAM_DIR=/opt/touchgrass/exam-mode
 if [ -d "$EXAM_DIR/tgexam" ]; then
-    # Kode demo untuk video dan pengujian. Ganti lewat env saat build kalau perlu:
-    #   EXAM_SUPERVISOR_CODE=... EXAM_EMERGENCY_CODE=... bash build.sh
-    EXAM_SUPERVISOR_CODE="${EXAM_SUPERVISOR_CODE:-pengawas123}" \
-    EXAM_EMERGENCY_CODE="${EXAM_EMERGENCY_CODE:-darurat123}" \
-    python3 - "$EXAM_DIR" <<'PY'
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
-from tgexam.security import make_hash
-
-path = "/etc/touchgrass/config.json"
-with open(path, encoding="utf-8") as f:
-    cfg = json.load(f)
-cfg["exam"]["supervisor_hash"] = make_hash(os.environ["EXAM_SUPERVISOR_CODE"])
-cfg["security"]["emergency_hash"] = make_hash(os.environ["EXAM_EMERGENCY_CODE"])
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(cfg, f, indent=2)
-    f.write("\n")
-PY
     install -Dm644 "$EXAM_DIR/touchgrass-exam.desktop" /usr/share/applications/touchgrass-exam.desktop
     install -Dm644 "$EXAM_DIR/touchgrass-exam-enforcer.service" /etc/systemd/system/touchgrass-exam-enforcer.service
     mkdir -p /etc/systemd/system/multi-user.target.wants
     ln -sf /etc/systemd/system/touchgrass-exam-enforcer.service \
         /etc/systemd/system/multi-user.target.wants/touchgrass-exam-enforcer.service
-    echo "  + mode ujian (kode demo, launcher, service penegak)"
+    echo "  + zen mode (launcher, service penegak)"
 fi
 
 # Web Blocker: service root yang memantau state.json, plus halaman blokir lokal.

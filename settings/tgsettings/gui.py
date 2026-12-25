@@ -1,4 +1,4 @@
-"""Pengaturan TouchGrass (GTK 3): timer, situs, aplikasi, dan Mode Ujian.
+"""Pengaturan TouchGrass (GTK 3): timer, situs, aplikasi, dan Zen Mode.
 
 Jalankan:  python3 run_gui.py
 Jendela ini berjalan sebagai user biasa. Menyimpan dilakukan save.py lewat pkexec.
@@ -265,7 +265,6 @@ class SettingsWindow(Gtk.ApplicationWindow):
             self._error = "config.json tidak bisa dibaca, jadi perubahan tidak bisa disimpan."
             raw = {}
         self._draft = Draft(raw)
-        self._need_code = client.needs_supervisor_code(raw)
 
         current = self._stack.get_visible_child_name()
         for child in self._stack.get_children():
@@ -274,7 +273,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             ("timer", "Timer Fokus", self._timer_page),
             ("sites", "Situs Diblokir", self._sites_page),
             ("apps", "Aplikasi Diblokir", self._apps_page),
-            ("exam", "Mode Ujian", self._exam_page),
+            ("exam", "Zen Mode", self._zen_page),
         ):
             self._stack.add_titled(build(), name, title)
         self._stack.show_all()
@@ -347,17 +346,13 @@ class SettingsWindow(Gtk.ApplicationWindow):
         page.pack_start(AppList(self._draft, "blocklist", "apps", self._apps, self._refresh), True, True, 0)
         return page
 
-    def _exam_page(self):
-        page = self._page("Mode Ujian", "Selama ujian, hanya aplikasi dan situs di bawah ini yang bisa dibuka.")
+    def _zen_page(self):
+        page = self._page("Zen Mode", "Selama Zen Mode, hanya aplikasi dan situs di bawah ini yang bisa dibuka. "
+                                      "Tidak bisa diubah selagi Zen Mode berjalan.")
         card = _style(_vbox(), "tg-card")
         spin = self._spin("exam", "duration_min", EXAM_DURATION)
-        card.pack_start(self._row("Lama ujian", spin, _label("menit", "tg-dim", width_chars=6),
-                                  last=not self._need_code), False, False, 0)
-        self._code = Gtk.Entry(visibility=False, input_purpose=Gtk.InputPurpose.PASSWORD, width_chars=22,
-                               placeholder_text="Wajib untuk mengubah")
-        self._code.connect("changed", lambda _e: self._refresh())
-        if self._need_code:
-            card.pack_start(self._row("Kode pengawas", self._code, last=True), False, False, 0)
+        card.pack_start(self._row("Lama Zen Mode", spin, _label("menit", "tg-dim", width_chars=6), last=True),
+                        False, False, 0)
         page.pack_start(card, False, False, 0)
 
         page.pack_start(_label("Aplikasi yang diizinkan", "tg-section"), False, False, 0)
@@ -370,13 +365,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _refresh(self):
         """Samakan tombol dan pesan bawah dengan perubahan yang ada."""
         patch = self._draft.patch
-        missing_code = "exam" in patch and self._need_code and not self._code.get_text()
-        self._save.set_sensitive(bool(patch) and not (missing_code or self._error or self._saving))
+        self._save.set_sensitive(bool(patch) and not (self._error or self._saving))
         self._undo.set_sensitive(bool(patch) and not self._saving)
         if self._error:
             self._say(self._error, "error")
-        elif missing_code:
-            self._say("Isi kode pengawas di halaman Mode Ujian untuk menyimpan.")
         else:
             self._say("Ada perubahan yang belum disimpan." if patch else "")
 
@@ -387,13 +379,13 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._status.set_text(text)
 
     def _on_save(self, _button):
-        patch, code = self._draft.patch, self._code.get_text()
+        patch = self._draft.patch
         self._saving = True
         self._stack.set_sensitive(False)
         self._refresh()
         self._say("Menyimpan...")
         # Di thread sendiri: pkexec menunggu kata sandi, jendela tidak boleh membeku.
-        threading.Thread(target=lambda: GLib.idle_add(self._on_saved, *client.send(patch, code)), daemon=True).start()
+        threading.Thread(target=lambda: GLib.idle_add(self._on_saved, *client.send(patch)), daemon=True).start()
 
     def _on_saved(self, ok, message):
         self._saving = False

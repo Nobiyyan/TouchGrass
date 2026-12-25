@@ -1,13 +1,13 @@
-"""Penegak Mode Ujian (jalan sebagai root lewat systemd).
+"""Penegak Zen Mode (jalan sebagai root lewat systemd).
 
-Selama ujian aktif (dan tidak ada override darurat):
+Selama Zen Mode berjalan:
 - Situs: Firefox hanya bisa membuka situs di exam.allow_sites, lewat kebijakan
   WebsiteFilter di /etc/firefox/policies/policies.json. Firefox yang sedang
-  terbuka ditutup sekali saat ujian mulai supaya kebijakan langsung berlaku.
+  terbuka ditutup sekali saat Zen Mode mulai supaya kebijakan langsung berlaku.
 - Aplikasi: aplikasi dari menu yang tidak ada di exam.allow_apps ditutup.
 
-Saat ujian selesai, kebijakan situs dicabut (berlaku setelah Firefox dibuka ulang).
-Status ujian hanya dibaca, tidak pernah ditulis oleh modul ini.
+Saat Zen Mode selesai, kebijakan situs dicabut (berlaku setelah Firefox dibuka ulang).
+Status Zen Mode hanya dibaca, tidak pernah ditulis oleh modul ini.
 
 Jalankan:  python3 -m tgexam.enforce            (loop, untuk service)
            python3 -m tgexam.enforce --once     (satu kali, untuk uji)
@@ -188,24 +188,24 @@ def remove_site_policy(path: Path = FIREFOX_POLICY) -> bool:
 
 # ---------- loop ----------
 def enforce_once(engine) -> bool:
-    """Terapkan aturan sesuai status ujian sekarang. Return True kalau ujian sedang ditegakkan."""
+    """Terapkan aturan sesuai status sekarang. Return True kalau Zen Mode sedang berjalan."""
     state = engine.current()
-    if state.active and not state.emergency_override:
+    if state.active:
         if apply_site_policy(state.allow_sites):
             killed = kill_matching({"firefox"})
-            log.info("Ujian aktif: kebijakan situs dipasang%s",
+            log.info("Zen Mode berjalan: kebijakan situs dipasang%s",
                      f", Firefox ditutup {killed}" if killed else "")
         killed = kill_matching(blocked_names(state.allow_apps))
         if killed:
             log.info("Aplikasi tidak diizinkan ditutup: %s", ", ".join(killed))
         return True
     if remove_site_policy():
-        log.info("Ujian tidak aktif: kebijakan situs dicabut")
+        log.info("Zen Mode tidak berjalan: kebijakan situs dicabut")
     return False
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python3 -m tgexam.enforce", description="Penegak Mode Ujian")
+    parser = argparse.ArgumentParser(prog="python3 -m tgexam.enforce", description="Penegak Zen Mode")
     parser.add_argument("--once", action="store_true", help="jalankan satu kali lalu keluar")
     parser.add_argument("--cleanup", action="store_true", help="cabut kebijakan situs lalu keluar")
     args = parser.parse_args(argv)
@@ -225,12 +225,12 @@ def main(argv=None) -> int:
             enforce_once(engine)
             last_error = None
         except ExamError as exc:
-            # Status ujian rusak: jangan ubah apa pun, laporkan sekali.
+            # Status Zen Mode rusak: jangan ubah apa pun, laporkan sekali.
             if str(exc) != last_error:
                 log.error("%s", exc)
                 last_error = str(exc)
         except Exception:
-            log.exception("Gagal menegakkan aturan ujian")
+            log.exception("Gagal menegakkan aturan Zen Mode")
         if args.once:
             return 0
         time.sleep(INTERVAL_SEC)

@@ -1,177 +1,110 @@
-# exam-mode
+# exam-mode (Zen Mode)
 
-**Penanggung jawab: Arkan — Exam Mode Developer & Quality Assurance**
+**Penanggung jawab: Arkan — Zen Mode Developer & Quality Assurance**
 
-Modul inti Python untuk Mode Ujian TouchGrass OS. Dibuat berdasarkan
-[`docs/kontrak.md`](../docs/kontrak.md) pada main commit `6eff37c`, dengan
-pola package/CLI yang seragam dengan modul Pomodoro di branch fursan.
+Zen Mode membuat laptop hanya bisa membuka aplikasi dan situs yang dipilih,
+sampai waktunya habis. Dipakai sendiri oleh pemilik laptop, jadi tidak ada kode
+atau pengawas.
 
-> **Status integrasi:** controller, countdown, penyimpanan persisten, kode
-> pengawas/darurat, konfigurasi, dan antarmuka keputusan allowlist tersedia.
-> Pemblokiran saat ujian dijalankan `tgexam/enforce.py` (service root
-> `touchgrass-exam-enforcer`): situs di luar `exam.allow_sites` diblokir lewat
-> kebijakan Firefox `WebsiteFilter`, aplikasi menu di luar `exam.allow_apps`
-> ditutup. Firefox yang terbuka ditutup sekali saat ujian mulai supaya kebijakan
-> berlaku; setelah ujian selesai, buka ulang Firefox untuk melepas blokir situs.
+> Nama awalnya Mode Ujian. Nama folder (`exam-mode`), paket (`tgexam`), kunci
+> config (`exam`), dan file status (`exam.json`) sengaja tidak diganti supaya
+> [`docs/kontrak.md`](../docs/kontrak.md) dan modul lain tidak ikut berubah.
 
-## Di ISO TouchGrass
+## Cara kerja
 
-- Buka **TouchGrass Mode Ujian** dari menu aplikasi.
-- Kode demo (diset `iso/build.sh`): pengawas `pengawas123`, darurat `darurat123`.
-  Ganti saat build dengan env `EXAM_SUPERVISOR_CODE` dan `EXAM_EMERGENCY_CODE`.
-- Bawaan: durasi 60 menit, aplikasi `firefox`, `mousepad`, `libreoffice`, `atril`,
-  situs `upi.edu` dan `wikipedia.org` (termasuk subdomain).
-- Cek service: `systemctl status touchgrass-exam-enforcer`.
+1. Buka **TouchGrass Zen Mode** dari menu aplikasi, pilih lamanya, tekan **Mulai**.
+2. Selama berjalan, service root `touchgrass-exam-enforcer` (`tgexam/enforce.py`):
+   - menutup aplikasi menu di luar `exam.allow_apps`;
+   - memblokir situs di luar `exam.allow_sites` lewat kebijakan Firefox
+     `WebsiteFilter`. Firefox yang sedang terbuka ditutup sekali saat mulai
+     supaya kebijakan berlaku.
+3. Waktunya habis: selesai sendiri. Buka ulang Firefox untuk melepas blokir situs.
+4. Mau berhenti sebelum waktunya: tekan **Berhenti**, tunggu 30 detik, lalu ketik
+   `saya menyerah`. Jeda ini sengaja ada supaya tidak berhenti karena iseng.
+
+Menutup jendela atau me-restart laptop tidak menghentikan Zen Mode. Waktu yang
+lewat saat laptop mati tetap dihitung.
+
+Bawaan di ISO: 60 menit, aplikasi `firefox`, `mousepad`, `libreoffice`, `atril`,
+situs `upi.edu` dan `wikipedia.org` (termasuk subdomain). Semuanya bisa diubah di
+**Pengaturan TouchGrass > Zen Mode**, kecuali saat Zen Mode sedang berjalan.
 
 ## Struktur
 
 ```text
 exam-mode/
-├── config.example.json   # contoh konfigurasi lengkap, tanpa hash atau kode asli
-├── README.md
+├── config.example.json              # contoh konfigurasi lengkap
+├── touchgrass-exam.desktop          # launcher di menu aplikasi
+├── touchgrass-exam-enforcer.service # service penegak (root)
+├── tests/                           # unit test (tidak ikut ke ISO)
 └── tgexam/
-    ├── __init__.py
-    ├── __main__.py
-    ├── paths.py          # lokasi kontrak + override dev
-    ├── storage.py        # JSON atomik dan lock
-    ├── security.py       # hash dan verifikasi kode
-    ├── config.py         # baca/tulis section exam dan security.emergency_hash
-    ├── engine.py         # start, end, expiry, emergency, recovery
-    ├── policy.py         # keputusan allowlist / darurat / Mode Fokus
-    ├── cli.py            # perintah untuk developer/pengawas
-    └── gui.py            # jendela kendali GTK 3
+    ├── paths.py    # lokasi file sesuai kontrak + override untuk uji coba
+    ├── storage.py  # JSON atomik dan lock
+    ├── config.py   # baca/tulis section exam
+    ├── engine.py   # mulai, waktu habis, berhenti
+    ├── enforce.py  # penegak: tutup aplikasi, blokir situs
+    ├── policy.py   # keputusan izin/tolak untuk satu aplikasi atau situs
+    ├── cli.py      # perintah untuk developer
+    └── gui.py      # jendela GTK 3
 ```
 
 ## Cara instalasi
 
-Gunakan VM Xubuntu yang sudah disiapkan kelompok. Python 3.10+ dan library
-standar untuk logika/CLI. GUI memakai GTK 3 lewat PyGObject, mengikuti
-dependensi yang sudah dicantumkan di `iso/build.sh`.
+Terpasang otomatis oleh `iso/build.sh`: kode di `/opt/touchgrass/exam-mode`,
+launcher di menu, dan service penegak yang menyala saat boot.
 
-Jika paket GUI belum ada pada VM pengembangan, pemasangan oleh pengelola VM:
+## Dependensi
 
-```bash
-sudo apt install python3-gi gir1.2-gtk-3.0
-```
+Python 3.10+ di Linux (`fcntl`). GTK 3 untuk jendela: `python3-gi`,
+`gir1.2-gtk-3.0`. Tidak butuh pip.
 
-Tidak perlu membuat repository baru. Jangan jalankan GUI dengan sudo.
-Perintah berikut menggunakan konfigurasi dan status sementara yang terpisah
-dari sistem; hanya untuk pengembangan, tidak melakukan pemblokiran sungguhan.
+## Cara menjalankan untuk uji coba
 
-## Cara menjalankan
-
-Dari root repository yang sudah ada:
+Memakai config dan status sementara, jadi tidak memblokir apa pun:
 
 ```bash
 cd exam-mode
 DEV_DIR="$(mktemp -d)"
 cp config.example.json "$DEV_DIR/config.json"
-export TOUCHGRASS_CONFIG="$DEV_DIR/config.json"
-export TOUCHGRASS_EXAM="$DEV_DIR/exam.json"
-printf 'Workspace uji: %s\n' "$DEV_DIR"
-python3 -m tgexam configure --duration 1 --apps mousepad firefox --sites example.org
-python3 -m tgexam set-codes
-python3 -m tgexam gui
-```
-
-Masukkan dua kode berbeda (minimal 6 karakter) dan konfirmasi pada terminal;
-tidak ada kode pengawas atau darurat bawaan. Gunakan kode khusus VM, bukan
-password pribadi. Kode tidak ditampilkan maupun diberikan sebagai argumen.
-
-Pada GUI: **Mulai ujian** (kode pengawas), **Akhiri ujian** (kode pengawas),
-**Kode darurat** (kode darurat), dan **Akhiri override darurat** (kode pengawas).
-Menutup jendela tidak menghentikan sesi. Pengaturan durasi/allowlist tersedia
-melalui CLI, dan nantinya melalui Panel Pengaturan Azzuri.
-
-### CLI
-
-Gunakan shell dengan dua env var yang sama (jika membuka terminal baru,
-isi dengan direktori uji tadi). Jangan mengganti environment ke
-file sistem sebelum integrasi deployment disetujui.
-
-```bash
-python3 -m tgexam config
-python3 -m tgexam configure --duration 30 --apps mousepad firefox --sites example.org
-python3 -m tgexam start
+export TOUCHGRASS_CONFIG="$DEV_DIR/config.json" TOUCHGRASS_EXAM="$DEV_DIR/exam.json"
+python3 -m tgexam                     # jendela
+python3 -m tgexam start --minutes 1   # atau dari terminal
 python3 -m tgexam status
-python3 -m tgexam policy
-python3 -m tgexam policy --app mousepad
-python3 -m tgexam policy --site https://example.org
-python3 -m tgexam end
-python3 -m tgexam emergency
-python3 -m tgexam reset-emergency
+python3 -m tgexam stop                # tunggu 30 detik, lalu ketik kalimatnya
 ```
 
-`configure`: 1–1440 menit, daftar aplikasi/situs dapat dikosongkan dengan
-`--apps` atau `--sites` tanpa nilai. List kosong berarti tidak ada item
-opsional yang diizinkan saat ujian; pengecualian komponen sistem harus
-ditetapkan pemilik pemblokir sebelum pemblokiran nyata diterapkan.
-Jika kode pengawas sudah ada, perubahan konfigurasi dan kode memerlukan
-kode pengawas saat ini. Konfigurasi dan kode tidak dapat diubah lewat modul
-ini ketika ujian aktif. Panel Pengaturan juga perlu menerapkan aturan itu.
-
-### Countdown dan pemulihan
-
-Status disimpan di `/var/lib/touchgrass/exam.json` (default), tidak di
-`/run/touchgrass/state.json`. Deadline memakai epoch UTC dan tidak direset
-saat proses berhenti; setelah restart/reboot, pembacaan pertama menghitung
-waktu yang masih tersisa. Waktu yang berlalu saat laptop mati tetap dihitung
-(usulan kebijakan). Setelah deadline, status efektif tidak aktif; watcher
-atau GUI mencatat transisi expired secara permanen.
-
-```bash
-python3 -m tgexam watch
-```
-
-Watcher dapat dijalankan di terminal lain dengan env var yang sama. Untuk
-pemulihan otomatis setelah reboot di ISO, Rayyan perlu memasang mekanisme
-boot yang tepat dan menentukan akun/izin untuk watcher dan akses state.
-Jangan mengaktifkan service root, mengubah izin direktori sistem, atau
-membatasi login tanpa keputusan tim dan snapshot VM.
-
-## Dependensi
-
-- Python 3.10+ dan Linux (`fcntl`, `hashlib`, `json`).
-- GTK 3 untuk GUI: `python3-gi`, `gir1.2-gtk-3.0` (tidak dibutuhkan CLI).
-- Tidak membutuhkan pip atau paket kriptografi pihak ketiga.
+Perintah lain: `config`, `configure --duration 30 --apps mousepad firefox --sites
+example.org`, `policy --app mousepad`, `policy --site https://example.org`.
 
 ## Contoh konfigurasi
 
-Lihat [config.example.json](config.example.json). Konfigurasi resmi tetap
-`/etc/touchgrass/config.json` dan section sesuai kontrak:
+Bagian `exam` di `/etc/touchgrass/config.json`:
 
-- `exam.duration_min`, `exam.allow_apps`, `exam.allow_sites`,
-  `exam.supervisor_hash`.
-- `security.emergency_hash`.
-- Section milik modul lain, termasuk `security.settings_password_hash`,
-  dipertahankan. Tidak menulis status timer Pomodoro.
+```json
+{"exam": {"allow_apps": ["mousepad", "firefox"], "allow_sites": ["example.org"], "duration_min": 60}}
+```
 
-Kode disimpan sebagai PBKDF2-HMAC-SHA256 dengan salt acak, tidak plaintext;
-format hash, aturan validasi domain, dan format status ujian adalah usulan
-integrasi (lihat [dokumen integrasi](../docs/integrasi-exam-mode.md)).
-Jangan commit file konfigurasi yang berisi hash asli.
+Durasi 1–1440 menit. Daftar kosong berarti tidak ada yang diizinkan, selain bagian
+desktop seperti panel dan pengelola file.
 
 ## Langkah pengujian
 
-Rencana [black-box testing](../docs/blackbox-testing.md) mencakup fungsi
-Exam Mode dan fitur lintas modul. Kolom hasil aktual, status, dan bukti uji
-sengaja belum diisi; pengujian formal menunggu VM/build dan modul terkait.
-Tidak ada pengujian otomatis yang ditambahkan ke `tests/` untuk saat ini.
+```bash
+cd exam-mode && python3 -m unittest discover -s tests -t .
+```
+
+Di TouchGrass OS:
+
+1. Cek service: `systemctl status touchgrass-exam-enforcer`.
+2. Buka Zen Mode, isi 2 menit, tekan Mulai.
+3. Buka aplikasi yang tidak ada di daftar: tertutup sendiri dalam beberapa detik.
+4. Buka Firefox: `upi.edu` bisa, situs lain diblokir.
+5. Tunggu sampai habis: semua aplikasi bisa dibuka lagi. Buka ulang Firefox: semua situs bisa.
+6. Ulangi, lalu coba Berhenti sebelum waktunya.
 
 ## Status dan bug yang belum selesai
 
-- Implementasi inti dan CLI tersedia; GUI perlu dicoba di desktop Xubuntu.
-- Keputusan allow/deny dan override tersedia melalui `policy`, tetapi
-  penegakan nyata harus dilakukan pemblokir aplikasi/situs. Kode darurat
-  mengakhiri sesi dan menghasilkan prioritas emergency-off secara persisten;
-  tidak mengubah file status Pomodoro. Pemblokir harus menghormati kebijakan ini.
-- Format ID aplikasi, aturan kecocokan hostname, format hash bersama, aturan
-  perlindungan state/config, dan service boot belum disetujui seluruh pihak.
-- Build sekarang menyalin kode Exam Mode, tetapi belum memasang launcher
-  dan service; keputusan deployment milik Rayyan.
-- Karena akses direct-dev masih memungkinkan pengguna mengedit file sendiri,
-  ini bukan sandbox OS yang tahan manipulasi. Akun terbatas, otorisasi
-  pengaturan, IPC/daemon berprivilege, proteksi terhadap manipulasi jam,
-  aturan kegagalan pemblokir, dan pembatasan metode keluar perlu desain/QA
-  terpisah bersama tim. Jangan mengklaim ujian anti-bypass.
-- Kontrak asli tidak diubah; usulan harus melalui PR dan review pemilik modul.
+- Situs hanya diblokir di Firefox. Browser lain ditutup kalau tidak diizinkan.
+- Aplikasi yang tidak terdaftar di menu (tidak punya file `.desktop`) tidak ditutup.
+- Ini alat bantu untuk diri sendiri, bukan penguncian: pemilik laptop yang paham
+  tetap bisa mengakalinya.

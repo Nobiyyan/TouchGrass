@@ -1,6 +1,6 @@
 # Panduan Singkat TouchGrass OS (Draf 1 halaman)
 
-**Proyek:** remaster Xubuntu untuk belajar dan ujian.
+**Proyek:** remaster Xubuntu untuk belajar tanpa gangguan.
 **Koordinator:** Arkan. Draf berdasarkan fungsi yang direncanakan; bagian
 yang membutuhkan integrasi harus diverifikasi oleh pemilik modul sebelum
 panduan dinyatakan final.
@@ -8,8 +8,8 @@ panduan dinyatakan final.
 ## 1. Persiapan (Rayyan dan Azzuri)
 
 - Boot/instal TouchGrass OS sesuai arahan OS Engineer.
-- Buka Panel Pengaturan; atur durasi, daftar blokir, daftar izin ujian,
-  dan password pengaturan. Label/menu final perlu dikonfirmasi Azzuri.
+- Buka Pengaturan TouchGrass; atur durasi, daftar blokir, dan daftar izin
+  Zen Mode.
 
 ## 2. Belajar dengan Pomodoro (Fursan, Gio, Nawab)
 
@@ -20,28 +20,27 @@ panduan dinyatakan final.
   Aturan blacklist menunggu persetujuan tim. Saat jeda/istirahat, blokir
   Fokus dilepas. Fitur Catatan Belajar jika tersedia mencatat sesi selesai.
 
-## 3. Mode Ujian (Arkan)
+## 3. Zen Mode (Arkan)
 
-- Pengawas menyiapkan durasi, daftar aplikasi/situs yang diizinkan dan dua
-  kode berbeda. Pengaturan awal dilakukan melalui controller di versi
-  pengembangan; Panel Pengaturan terintegrasi menyusul.
-- Buka Mode Ujian, pilih Mulai ujian dan masukkan kode pengawas (usulan).
-- Countdown menunjukkan waktu tersisa; sesi berakhir ketika waktu habis.
-  Tutup/buka kembali jendela tidak mengakhiri sesi. Penyimpanan status
-  persisten tersedia; aktivasi otomatis setelah boot perlu integrasi Rayyan.
-- Pengawas dapat memilih Akhiri ujian dan memasukkan kode pengawas.
-- Gunakan Kode darurat hanya saat diperlukan; override dirancang melepas
-  seluruh pemblokiran TouchGrass. Setelah keadaan aman, pengawas dapat
-  melakukan reset override. Pelepasan blokir nyata menunggu integrasi
-  pemblokir aplikasi dan situs.
+- Zen Mode membuat laptop hanya bisa membuka aplikasi dan situs yang diizinkan
+  sampai waktunya habis. Daftarnya diatur di Pengaturan TouchGrass > Zen Mode.
+- Simpan dulu pekerjaan di aplikasi lain, karena aplikasi yang tidak diizinkan
+  ditutup saat Zen Mode mulai.
+- Buka TouchGrass Zen Mode dari menu, pilih lamanya, lalu tekan Mulai.
+- Hitungan mundur menunjukkan sisa waktu. Menutup jendela atau me-restart laptop
+  tidak menghentikannya.
+- Waktunya habis: Zen Mode selesai sendiri. Buka ulang Firefox supaya semua situs
+  bisa dibuka lagi.
+- Mau berhenti sebelum waktunya: tekan Berhenti, tunggu 30 detik, lalu ketik
+  "saya menyerah".
 
 ## 4. Bantuan
 
 Jika ada kegagalan, jangan menghapus konfigurasi/state atau mematikan
-komponen sistem secara paksa. Laporkan ke pengawas/koordinator dan
-gunakan jalur pemulihan tim. Untuk menguji modul inti Exam Mode secara
+komponen sistem secara paksa. Laporkan ke koordinator dan
+gunakan jalur pemulihan tim. Untuk menguji modul inti Zen Mode secara
 terisolasi, lihat README exam-mode; jangan menjalankan lockout pada
 perangkat fisik sebelum QA selesai.
 
 **Validasi sebelum final:** Rayyan (ISO), Fursan (Pomodoro), Gio (aplikasi),
-Nawab (situs), Azzuri (Settings), Arkan (Ujian & QA).
+Nawab (situs), Azzuri (Settings), Arkan (Zen Mode & QA).

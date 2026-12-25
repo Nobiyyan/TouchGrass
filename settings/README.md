@@ -1,6 +1,6 @@
 # settings
 
-Panel Pengaturan TouchGrass: mengatur durasi timer, situs dan aplikasi yang diblokir, serta Mode Ujian tanpa mengedit JSON.
+Panel Pengaturan TouchGrass: mengatur durasi timer, situs dan aplikasi yang diblokir, serta Zen Mode tanpa mengedit JSON.
 
 **Penanggung jawab:** 
 
@@ -29,7 +29,7 @@ TOUCHGRASS_CONFIG=/tmp/config.json python3 settings/run_gui.py
 2. `pkexec` meminta kata sandi, lalu menjalankan penyimpan sebagai root.
 3. Penyimpan memeriksa ulang semua nilai, menggabungkannya dengan config lama, lalu menulis file secara atomik.
 
-Hash kode dan bagian lain di config tidak bisa diubah dari sini. Nilai Mode Ujian hanya bisa diubah dengan kode pengawas, dan tidak bisa diubah selama ujian berlangsung.
+Bagian lain di config tidak bisa diubah dari sini. Nilai Zen Mode tidak bisa diubah selama Zen Mode berjalan.
 
 ### Kapan perubahan berlaku
 | Pengaturan | Berlaku |
@@ -37,10 +37,10 @@ Hash kode dan bagian lain di config tidak bisa diubah dari sini. Nilai Mode Ujia
 | Durasi timer, Layar Touch Grass | sesi berikutnya |
 | Situs diblokir | sekitar 1 detik, termasuk saat fokus berjalan |
 | Aplikasi diblokir | menunggu modul app-blocker |
-| Mode Ujian | ujian berikutnya |
+| Zen Mode | saat Zen Mode dimulai lagi |
 
 ## Dependensi
-`python3-gi`, `gir1.2-gtk-3.0`, `pkexec`, dan modul `exam-mode` (untuk memeriksa kode pengawas).
+`python3-gi`, `gir1.2-gtk-3.0`, dan `pkexec`.
 
 ## Contoh konfigurasi
 Bagian yang diubah panel ini di `/etc/touchgrass/config.json` (lihat `docs/kontrak.md`):
@@ -62,4 +62,3 @@ Di VM: ubah Lama fokus menjadi 1 menit, simpan, lalu mulai timer. Hitungan harus
 
 ## Status dan bug yang belum selesai
 - Daftar aplikasi diblokir sudah tersimpan, tetapi belum berpengaruh sebelum modul app-blocker ada.
-- Kode pengawas dan kode darurat belum bisa diganti dari panel ini.
