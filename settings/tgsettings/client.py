@@ -35,19 +35,46 @@ def _command() -> list[str]:
     return ["pkexec", HELPER]
 
 
-def send(patch: dict, code: str = "") -> tuple[bool, str]:
-    """(berhasil, pesan). Menunggu dialog kata sandi, jadi panggil dari thread."""
-    # Kode pengawas lewat stdin, bukan argumen, supaya tidak terlihat di daftar proses.
-    request = json.dumps({"patch": patch, "supervisor_code": code})
+def send(
+    patch: dict,
+    code: str = "",
+    *,
+    settings_password: str = "",
+    new_password: str | None = None
+) -> tuple[bool, str]:
+
+    data = {
+        "patch": patch,
+        "supervisor_code": code,
+        "settings_password": settings_password
+    }
+
+    if new_password is not None:
+        data["new_password"] = new_password
+
+    request = json.dumps(data)
+
     try:
-        done = subprocess.run(_command(), input=request, capture_output=True, text=True, cwd=ROOT)
+        done = subprocess.run(
+            _command(),
+            input=request,
+            capture_output=True,
+            text=True,
+            cwd=ROOT
+        )
+
     except OSError as exc:
         return False, f"Gagal menyimpan: {exc.strerror or exc}"
+
     if done.returncode == 0:
         return True, "Tersimpan."
-    if done.returncode == 126:  # pkexec: dialog kata sandi ditutup
+
+    if done.returncode == 126:
         return False, "Dibatalkan. Perubahan belum disimpan."
-    if done.returncode == 127:  # pkexec: tidak diizinkan atau penyimpan tidak ada
+
+    if done.returncode == 127:
         return False, "Belum diizinkan. Perubahan belum disimpan."
+
     lines = done.stderr.strip().splitlines()
+
     return False, lines[-1] if lines else "Gagal menyimpan."

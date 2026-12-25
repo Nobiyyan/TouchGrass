@@ -97,6 +97,80 @@ class Save(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("bukan JSON", done.stderr)
 
+    def test_settings_password_protects_save(self):
+        ok, message = client.send(
+            {},
+            new_password="ContohUji123!"
+        )
+
+        self.assertTrue(ok, message)
+
+        before = self.read()
+
+        self.assertNotEqual(
+            before["security"]["settings_password_hash"],
+            "ContohUji123!"
+        )
+
+        ok, _ = client.send({
+            "timer": {"focus_min": 2}
+        })
+
+        self.assertFalse(ok)
+        self.assertEqual(self.read(), before)
+
+        ok, _ = client.send(
+            {"timer": {"focus_min": 2}},
+            settings_password="Salah123!"
+        )
+
+        self.assertFalse(ok)
+        self.assertEqual(self.read(), before)
+
+        ok, message = client.send(
+            {"timer": {"focus_min": 2}},
+            settings_password="ContohUji123!"
+        )
+
+        self.assertTrue(ok, message)
+        self.assertEqual(self.read()["timer"]["focus_min"], 2)
+
+    def test_settings_password_change(self):
+        ok, message = client.send(
+            {},
+            new_password="ContohUji123!"
+        )
+
+        self.assertTrue(ok, message)
+
+        before = self.read()
+
+        ok, _ = client.send(
+            {},
+            settings_password="Salah123!",
+            new_password="PasswordBaru123!"
+        )
+
+        self.assertFalse(ok)
+        self.assertEqual(self.read(), before)
+
+        ok, message = client.send(
+            {},
+            settings_password="ContohUji123!",
+            new_password="PasswordBaru123!"
+        )
+
+        self.assertTrue(ok, message)
+
+        self.assertFalse(client.send(
+            {"timer": {"focus_min": 2}},
+            settings_password="ContohUji123!"
+        )[0])
+
+        self.assertTrue(client.send(
+            {"timer": {"focus_min": 2}},
+            settings_password="PasswordBaru123!"
+        )[0])
 
 class Pkexec(unittest.TestCase):
     def test_exit_codes(self):

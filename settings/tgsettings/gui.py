@@ -26,6 +26,10 @@ from .model import (
     Draft,
     SettingsError
 )  # noqa: E402
+from .passwords import (
+    get_settings_hash,
+    validate_new_password
+)
 
 log = logging.getLogger(__name__)
 
@@ -383,6 +387,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
             raw = {}
         self._draft = Draft(raw)
         self._need_code = client.needs_supervisor_code(raw)
+        try:
+            self._need_password = bool(get_settings_hash(raw))
+        except SettingsError as exc:
+            self._need_password = False
+            self._error = str(exc)
 
         current = self._stack.get_visible_child_name()
         for child in self._stack.get_children():
@@ -393,6 +402,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             ("apps", "Aplikasi Diblokir", self._apps_page),
             ("autostart", "Aplikasi Startup", self._autostart_page),
             ("exam", "Mode Ujian", self._exam_page),
+            ("password", "Password", self._password_page),
         ):
             self._stack.add_titled(build(), name, title)
         self._stack.show_all()
@@ -527,19 +537,193 @@ class SettingsWindow(Gtk.ApplicationWindow):
         page.pack_start(SiteList(self._draft, "exam", "allow_sites", self._refresh, 130), False, False, 0)
         return _scroll(page)
 
+    def _password_page(self):
+        page = self._page(
+            "Password Pengaturan",
+            "Lindungi perubahan konfigurasi TouchGrass."
+        )
+
+        status = (
+            "Password aktif."
+            if self._need_password
+            else "Password belum dibuat. Buat password pertama kamu."
+        )
+
+        page.pack_start(
+            _label(status, "tg-section", wrap=True),
+            False, False, 0
+        )
+
+        self._new_password = Gtk.Entry(
+            visibility=False,
+            input_purpose=Gtk.InputPurpose.PASSWORD,
+            max_length=256,
+            placeholder_text="Minimal 8 karakter"
+        )
+
+        self._confirm_password = Gtk.Entry(
+            visibility=False,
+            input_purpose=Gtk.InputPurpose.PASSWORD,
+            max_length=256,
+            placeholder_text="Ulangi password baru"
+        )
+
+        self._new_password.connect(
+            "changed", lambda _e: self._refresh()
+        )
+
+        self._confirm_password.connect(
+            "changed", lambda _e: self._refresh()
+        )
+
+        card = _style(_vbox(), "tg-card")
+
+        card.pack_start(
+            self._row("Password baru", self._new_password),
+            False, False, 0
+        )
+
+        card.pack_start(
+            self._row(
+                "Konfirmasi password",
+                self._confirm_password,
+                last=True
+            ),
+            False, False, 0
+        )
+
+        page.pack_start(card, False, False, 0)
+
+        page.pack_start(
+            _label(
+                "Password lama akan diminta ketika menyimpan "
+                "jika password sudah aktif.",
+                "tg-dim",
+                wrap=True
+            ),
+            False, False, 0
+        )
+
+        return page
+
+    def _ask_current_password(self):
+        dialog = Gtk.Dialog(
+            title="Verifikasi Password Pengaturan",
+            transient_for=self,
+            modal=True
+        )
+
+        dialog.add_button("Batal", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Lanjutkan", Gtk.ResponseType.OK)
+
+        dialog.set_default_response(Gtk.ResponseType.OK)
+
+        content = dialog.get_content_area()
+        content.set_border_width(16)
+        content.set_spacing(8)
+
+        content.pack_start(
+            _label(
+                "Masukkan password pengaturan untuk menyimpan.",
+                wrap=True
+            ),
+            False, False, 0
+        )
+
+        entry = Gtk.Entry(
+            visibility=False,
+            input_purpose=Gtk.InputPurpose.PASSWORD,
+            max_length=256,
+            activates_default=True
+        )
+
+        content.pack_start(entry, False, False, 0)
+
+        dialog.show_all()
+        entry.grab_focus()
+
+        try:
+            response = dialog.run()
+
+            if response == Gtk.ResponseType.OK:
+                return entry.get_text()
+
+            return None
+
+        finally:
+            entry.set_text("")
+            dialog.destroy()
+
+    def _password_changed(self):
+        return bool(
+            self._new_password.get_text()
+            or self._confirm_password.get_text()
+        )
+
+    def _password_error(self):
+        if not self._password_changed():
+            return ""
+
+        new = self._new_password.get_text()
+        confirm = self._confirm_password.get_text()
+
+        try:
+            validate_new_password(new)
+        except SettingsError as exc:
+            return str(exc)
+
+        if new != confirm:
+            return "Konfirmasi password tidak cocok."
+
+        return ""
+
+    def _has_changes(self):
+        return bool(self._draft.patch) or self._password_changed()
+
     # ---------- simpan ----------
     def _refresh(self):
-        """Samakan tombol dan pesan bawah dengan perubahan yang ada."""
         patch = self._draft.patch
-        missing_code = "exam" in patch and self._need_code and not self._code.get_text()
-        self._save.set_sensitive(bool(patch) and not (missing_code or self._error or self._saving))
-        self._undo.set_sensitive(bool(patch) and not self._saving)
+
+        changed = self._has_changes()
+        password_error = self._password_error()
+
+        missing_code = (
+            "exam" in patch
+            and self._need_code
+            and not self._code.get_text()
+        )
+
+        self._save.set_sensitive(
+            changed
+            and not (
+                missing_code
+                or password_error
+                or self._error
+                or self._saving
+            )
+        )
+
+        self._undo.set_sensitive(
+            changed and not self._saving
+        )
+
         if self._error:
             self._say(self._error, "error")
+
+        elif password_error:
+            self._say(password_error, "error")
+
         elif missing_code:
-            self._say("Isi kode pengawas di halaman Mode Ujian untuk menyimpan.")
+            self._say(
+                "Isi kode pengawas di halaman Mode Ujian "
+                "untuk menyimpan."
+            )
+
         else:
-            self._say("Ada perubahan yang belum disimpan." if patch else "")
+            self._say(
+                "Ada perubahan yang belum disimpan."
+                if changed else ""
+            )
 
     def _say(self, text, kind=None):
         context = self._status.get_style_context()
@@ -548,13 +732,49 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self._status.set_text(text)
 
     def _on_save(self, _button):
-        patch, code = self._draft.patch, self._code.get_text()
+        if self._saving or not self._save.get_sensitive():
+            return
+
+        patch = self._draft.patch
+        code = self._code.get_text()
+
+        current = ""
+
+        if self._need_password:
+            current = self._ask_current_password()
+
+            if current is None:
+                return
+
+            if not current:
+                self._say("Masukkan password pengaturan.", "error")
+                return
+
+        new = (
+            self._new_password.get_text()
+            if self._password_changed()
+            else None
+        )
+
         self._saving = True
         self._stack.set_sensitive(False)
         self._refresh()
         self._say("Menyimpan...")
-        # Di thread sendiri: pkexec menunggu kata sandi, jendela tidak boleh membeku.
-        threading.Thread(target=lambda: GLib.idle_add(self._on_saved, *client.send(patch, code)), daemon=True).start()
+
+        def worker():
+            result = client.send(
+                patch,
+                code,
+                settings_password=current,
+                new_password=new
+            )
+
+            GLib.idle_add(self._on_saved, *result)
+
+        threading.Thread(
+            target=worker,
+            daemon=True
+        ).start()
 
     def _on_saved(self, ok, message):
         self._saving = False
@@ -569,7 +789,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _on_delete(self, *_args):
         if self._saving:
             return True
-        if not self._draft.patch or self._error:
+        if not self._has_changes() or self._error:
             return False
         dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
                                    text="Tutup tanpa menyimpan?")

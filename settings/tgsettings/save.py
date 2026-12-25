@@ -21,6 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .model import SettingsError, apply_patch, clean_patch, current_values, diff
+from .passwords import authorize_password
 
 MAX_INPUT = 1_000_000
 # settings/ dan exam-mode/ bersebelahan, baik di repo maupun di /opt/touchgrass.
@@ -102,20 +103,55 @@ def _check_exam_allowed(raw: dict, code, now: float) -> None:
 
 
 def save(request, now: float | None = None) -> bool:
-    """Return True kalau file berubah."""
+    """Return True kalau file konfigurasi berubah."""
+
     if not isinstance(request, dict):
         raise SettingsError("Format permintaan tidak valid.")
+
     patch = clean_patch(request.get("patch"))
+
     path = config_path()
+    now = time.time() if now is None else now
+
     with _locked(path):
         raw = _read_config(path)
-        # Kode pengawas hanya diminta kalau nilai ujian benar-benar berubah.
-        if "exam" in diff(current_values(raw), {"exam": patch.get("exam", {})}):
-            _check_exam_allowed(raw, request.get("supervisor_code"), time.time() if now is None else now)
+
+        # Verifikasi password pengaturan.
+        new_hash = authorize_password(
+            raw,
+            request.get("settings_password", ""),
+            request.get("new_password")
+        )
+
+        # Penggantian password tidak boleh dilakukan saat ujian.
+        if new_hash is not None and exam_running(exam_path(), now):
+            raise SettingsError(
+                "Password tidak bisa diubah saat ujian berlangsung."
+            )
+
+        # Pertahankan otorisasi khusus Mode Ujian.
+        if "exam" in diff(
+            current_values(raw),
+            {"exam": patch.get("exam", {})}
+        ):
+            _check_exam_allowed(
+                raw,
+                request.get("supervisor_code"),
+                now
+            )
+
         new = apply_patch(raw, patch)
+
+        # Hash dibuat oleh backend, bukan diterima langsung dari GUI.
+        if new_hash is not None:
+            new.setdefault("security", {})
+            new["security"]["settings_password_hash"] = new_hash
+
         if new == raw:
             return False
+
         _write_config(path, new)
+
         return True
 
 
