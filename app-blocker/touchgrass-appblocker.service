@@ -1,0 +1,12 @@
+[Unit]
+Description=TouchGrass OS - pemblokir aplikasi saat Mode Fokus
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/touchgrass/app-blocker/focus_blocker.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

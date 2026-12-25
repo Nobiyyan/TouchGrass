@@ -1,120 +1,147 @@
 #!/usr/bin/env python3
-"""Pemblokir aplikasi: menutup aplikasi pilihan selama sesi fokus."""
-import configparser
-import glob
+"""Pemblokir aplikasi: menutup aplikasi di blocklist.apps selama sesi fokus Pomodoro.
+
+Jalan sebagai service root (touchgrass-appblocker). Daftar aplikasinya diatur di Pengaturan TouchGrass.
+
+    python3 focus_blocker.py            pantau terus (untuk service)
+    python3 focus_blocker.py --sekali   satu kali lalu keluar (untuk uji)
+"""
+import argparse
+import json
+import logging
 import os
-import shlex
-import tkinter as tk
-from tkinter import messagebox
+import re
+import subprocess
+import time
+from datetime import datetime
+from pathlib import Path
 
 import psutil
 
-FOLDER_APLIKASI = [
-    "/usr/share/applications",
-    "/var/lib/snapd/desktop/applications",
-    os.path.expanduser("~/.local/share/applications"),
-]
-# Proses penting yang tidak boleh ditutup
-DILINDUNGI = {"python3", "bash", "sh", "env", "snap", "flatpak", "sudo", "pkexec",
-              "xfce4-session", "xfce4-panel", "xfwm4", "xfdesktop", "Xorg"}
+log = logging.getLogger("app-blocker")
+
+JEDA_DETIK = 2
+STATUS_BASI_DETIK = 15  # docs/kontrak.md: status yang lebih tua dianggap timer mati
+JEDA_PEMBERITAHUAN_DETIK = 10
+
+# Bagian desktop yang tidak boleh ditutup, walau tertulis di config
+DILINDUNGI = {"python3", "bash", "sh", "env", "snap", "flatpak", "sudo", "pkexec", "Xorg", "lightdm",
+              "systemd", "dbus-daemon", "xfce4-session", "xfce4-panel", "xfwm4", "xfdesktop", "xfsettingsd",
+              "xfconfd", "xfce4-notifyd", "xfce4-power-manager", "xfce4-screensaver", "thunar", "nm-applet"}
 # Aplikasi yang nama prosesnya berbeda dengan nama perintahnya
-ALIAS = {"libreoffice": {"soffice.bin"}}
+ALIAS = {"libreoffice": {"soffice.bin", "oosplash"}}
+# Aplikasi berupa skrip berjalan sebagai "python3 /usr/bin/catfish", jadi nama aslinya ada di argumen
+PENERJEMAH = re.compile(r"(python|perl|ruby|node|gjs|bash|dash|sh)[\d.]*")
 
 
-def daftar_aplikasi():
-    """Baca menu aplikasi, hasilnya {nama tampilan: nama proses}."""
-    hasil = {}
-    for folder in FOLDER_APLIKASI:
-        for berkas in glob.glob(os.path.join(folder, "*.desktop")):
-            cp = configparser.ConfigParser(interpolation=None, strict=False)
-            try:
-                cp.read(berkas, encoding="utf-8")
-                entri = cp["Desktop Entry"]
-                if entri.get("NoDisplay", "false").lower() == "true":
-                    continue
-                bagian = shlex.split(entri["Exec"])
-                # lewati "env" dan pengaturan seperti VAR=nilai
-                while bagian and (os.path.basename(bagian[0]) == "env" or "=" in bagian[0]):
-                    bagian.pop(0)
-                perintah = os.path.basename(bagian[0])
-                if perintah not in DILINDUNGI:
-                    hasil[entri["Name"]] = perintah
-            except (configparser.Error, KeyError, ValueError, IndexError, UnicodeError):
-                continue
-    return dict(sorted(hasil.items(), key=lambda x: x[0].lower()))
+def config_path() -> Path:
+    return Path(os.environ.get("TOUCHGRASS_CONFIG", "/etc/touchgrass/config.json"))
 
 
-def tutup_aplikasi(target):
-    """Tutup semua proses milik pengguna yang termasuk daftar target."""
-    for p in psutil.process_iter(["pid", "name", "cmdline", "uids"]):
+def state_path() -> Path:
+    return Path(os.environ.get("TOUCHGRASS_STATE", "/run/touchgrass/state.json"))
+
+
+def sedang_fokus(path: Path, sekarang=None) -> bool:
+    """Aturan docs/kontrak.md: status hilang, rusak, atau basi berarti tidak memblokir."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        umur = (sekarang or datetime.now()) - datetime.fromisoformat(data["updated_at"])
+        return data["state"] == "focus" and umur.total_seconds() <= STATUS_BASI_DETIK
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def baca_target(path: Path) -> set[str]:
+    """Nama proses yang harus ditutup, dari blocklist.apps di config."""
+    try:
+        apps = json.loads(path.read_text(encoding="utf-8"))["blocklist"]["apps"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    target = set()
+    for app in apps if isinstance(apps, list) else []:
+        if isinstance(app, str) and app.strip():
+            target |= {app.strip()} | ALIAS.get(app.strip(), set())
+    return target - DILINDUNGI
+
+
+def nama_proses(name, cmdline) -> set[str]:
+    """Nama-nama yang mewakili satu proses."""
+    cmd = cmdline or []
+    nama = {name} | {os.path.basename(c) for c in cmd[:1]}
+    if cmd and PENERJEMAH.fullmatch(os.path.basename(cmd[0])):
+        skrip = next((c for c in cmd[1:] if not c.startswith("-")), "")
+        nama |= {os.path.basename(skrip), os.path.basename(skrip).removesuffix(".py")}
+    return nama
+
+
+def tutup_aplikasi(target: set[str], uid: int) -> set[str]:
+    """Tutup semua proses milik `uid` yang termasuk target. Return nama yang ditutup."""
+    ditutup = set()
+    for p in psutil.process_iter(["name", "cmdline", "uids"]):
         try:
-            if p.info["pid"] == os.getpid() or p.info["uids"].real != os.getuid():
+            if p.info["uids"].real != uid:
                 continue
-            cmd = p.info["cmdline"] or []
-            nama = {p.info["name"]} | {os.path.basename(c) for c in cmd[:2]}
-            if nama & target:
+            cocok = nama_proses(p.info["name"], p.info["cmdline"]) & target
+            if cocok:
                 p.terminate()
+                ditutup |= cocok
         except (psutil.Error, AttributeError):
             continue
+    return ditutup
 
 
-class Aplikasi:
-    def __init__(self, jendela):
-        self.jendela = jendela
-        self.apps = daftar_aplikasi()
-        self.target = set()
-        self.jadwal = None
+def beri_tahu(uid: int, gid: int, nama: str) -> None:
+    """Pemberitahuan di desktop pengguna itu. Kalau gagal tampil, pemblokiran tetap jalan."""
+    try:
+        subprocess.run(
+            ["notify-send", "-a", "TouchGrass", "-i", "appointment-soon", f"{nama} ditutup",
+             "Aplikasi ini diblokir selama sesi fokus."],
+            user=uid, group=gid, extra_groups=[], timeout=5, check=False, capture_output=True,
+            env={"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{uid}/bus"},
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning("Pemberitahuan gagal: %s", exc)
 
-        jendela.title("Focus Blocker")
-        jendela.geometry("360x460")
-        tk.Label(jendela, text="Klik aplikasi yang mau diblokir").pack(pady=8)
-        self.daftar = tk.Listbox(jendela, selectmode=tk.MULTIPLE)
-        for nama in self.apps:
-            self.daftar.insert(tk.END, nama)
-        self.daftar.pack(fill=tk.BOTH, expand=True, padx=10)
-        self.tombol = tk.Button(jendela, text="Mulai Fokus", command=self.ubah)
-        self.tombol.pack(pady=8)
-        self.status = tk.Label(jendela, text="Tidak sedang fokus")
-        self.status.pack(pady=(0, 8))
 
-    def ubah(self):
-        if self.jadwal:
-            self.selesai()
-        else:
-            self.mulai()
+class Pemblokir:
+    def __init__(self, status: Path, config: Path):
+        self.status, self.config = status, config
+        self.terakhir: dict[str, float] = {}  # nama -> kapan terakhir diberitahukan
 
-    def mulai(self):
-        """Dipanggil saat pomodoro dinyalakan."""
-        pilihan = [self.daftar.get(i) for i in self.daftar.curselection()]
-        if not pilihan:
-            messagebox.showinfo("Focus Blocker", "Pilih minimal satu aplikasi.")
-            return
-        if not messagebox.askyesno("Focus Blocker",
-                                   "Aplikasi pilihan akan ditutup. Sudah disimpan?"):
-            return
-        self.target = set()
-        for nama in pilihan:
-            perintah = self.apps[nama]
-            self.target |= {perintah} | ALIAS.get(perintah, set())
-        self.daftar.config(state=tk.DISABLED)
-        self.tombol.config(text="Selesai")
-        self.status.config(text="Sedang fokus")
-        self.pantau()
+    def sekali(self) -> set[str]:
+        if not sedang_fokus(self.status):
+            return set()
+        target = baca_target(self.config)
+        pemilik = self.status.stat()  # yang ditutup hanya aplikasi milik pengguna yang menjalankan timer
+        if not target or pemilik.st_uid == 0:
+            return set()
+        ditutup = tutup_aplikasi(target, pemilik.st_uid)
+        kini = time.monotonic()
+        for nama in sorted(ditutup):
+            # Aplikasi yang lambat tertutup jangan sampai memunculkan pemberitahuan terus-menerus.
+            if kini - self.terakhir.get(nama, float("-inf")) >= JEDA_PEMBERITAHUAN_DETIK:
+                self.terakhir[nama] = kini
+                log.info("%s ditutup (sesi fokus)", nama)
+                beri_tahu(pemilik.st_uid, pemilik.st_gid, nama)
+        return ditutup
 
-    def pantau(self):
-        tutup_aplikasi(self.target)
-        self.jadwal = self.jendela.after(2000, self.pantau)
 
-    def selesai(self):
-        """Dipanggil saat pomodoro berhenti."""
-        self.jendela.after_cancel(self.jadwal)
-        self.jadwal = None
-        self.daftar.config(state=tk.NORMAL)
-        self.tombol.config(text="Mulai Fokus")
-        self.status.config(text="Tidak sedang fokus")
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Pemblokir aplikasi TouchGrass")
+    parser.add_argument("--sekali", action="store_true", help="periksa satu kali lalu keluar")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    pemblokir = Pemblokir(state_path(), config_path())
+    while True:
+        try:
+            pemblokir.sekali()
+        except Exception:
+            log.exception("Gagal memeriksa aplikasi")
+        if args.sekali:
+            return 0
+        time.sleep(JEDA_DETIK)
 
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    Aplikasi(root)
-    root.mainloop()
+    raise SystemExit(main())

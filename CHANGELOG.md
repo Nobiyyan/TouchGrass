@@ -5,6 +5,9 @@ ISO ditulis di versi berikutnya dengan tanda "belum dirilis".
 
 ## 1.2 (belum dirilis)
 
+### Baru
+- **App Blocker** (Gio): aplikasi yang dicentang di Pengaturan ditutup selama sesi fokus, disertai pemberitahuan.
+
 ### Berubah
 - **Mode Ujian menjadi Zen Mode**, untuk dipakai sendiri. Mulai cukup pilih durasi, tanpa kode pengawas
   dan kode darurat. Berhenti sebelum waktunya: tunggu 30 detik, lalu ketik "saya menyerah".

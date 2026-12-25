@@ -339,7 +339,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         return page
 
     def _apps_page(self):
-        text = "Aplikasi yang dicentang ditutup selama sesi fokus berjalan."
+        text = "Aplikasi yang dicentang ditutup selama sesi fokus berjalan. Simpan dulu pekerjaanmu sebelum mulai fokus."
         if not any(APP_BLOCKER_DIR.rglob("*.py")):
             text = "Pemblokir aplikasi belum terpasang di sistem ini. Pilihan tetap disimpan, tapi belum berpengaruh."
         page = self._page("Aplikasi Diblokir", text)

@@ -36,7 +36,7 @@ Bagian lain di config tidak bisa diubah dari sini. Nilai Zen Mode tidak bisa diu
 |---|---|
 | Durasi timer, Layar Touch Grass | sesi berikutnya |
 | Situs diblokir | sekitar 1 detik, termasuk saat fokus berjalan |
-| Aplikasi diblokir | menunggu modul app-blocker |
+| Aplikasi diblokir | sekitar 2 detik, termasuk saat fokus berjalan |
 | Zen Mode | saat Zen Mode dimulai lagi |
 
 ## Dependensi
@@ -61,4 +61,4 @@ cd settings && python3 -m unittest discover -s tests -t .
 Di VM: ubah Lama fokus menjadi 1 menit, simpan, lalu mulai timer. Hitungan harus mulai dari 01:00.
 
 ## Status dan bug yang belum selesai
-- Daftar aplikasi diblokir sudah tersimpan, tetapi belum berpengaruh sebelum modul app-blocker ada.
+Belum ada bug yang diketahui.

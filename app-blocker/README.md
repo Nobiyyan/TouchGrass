@@ -1,61 +1,63 @@
 # app-blocker
 
-**Penanggung jawab:GIO** 
+**Penanggung jawab:** Gio
+
+Menutup aplikasi pilihan selama sesi fokus Pomodoro. Berjalan di belakang layar sebagai service root
+`touchgrass-appblocker`, tanpa jendela sendiri. Daftarnya diatur di **Pengaturan TouchGrass > Aplikasi Diblokir**.
+
+## Cara kerja
+
+Tiap 2 detik service memeriksa:
+
+1. `state.json` dari Pomodoro. Kalau tidak sedang fokus, atau statusnya lebih tua dari 15 detik, tidak ada yang ditutup.
+2. `blocklist.apps` di `config.json`. Perubahan dari Pengaturan langsung berlaku.
+3. Proses milik pengguna yang menjalankan timer. Yang cocok dengan daftar ditutup, lalu muncul pemberitahuan.
+
+Proses milik root dan pengguna lain tidak disentuh. Bagian desktop (`DILINDUNGI`) tidak pernah ditutup walau tertulis di config.
 
 ## Cara instalasi
 
-Pada remaster Xubuntu 26.04.1 dengan Cubic, jalankan di terminal Cubic:
-
-```bash
-apt update
-apt install -y python3-tk python3-psutil
-mkdir -p /opt/focus-blocker
-```
-
-Lalu salin:
-- `focus_blocker.py` ke `/opt/focus-blocker/`
-- `focus-blocker.desktop` ke `/usr/share/applications/`
-
-Terakhir, Generate ISO.
-
-## Cara menjalankan
-
-Buka menu, cari **Focus Blocker**. Bisa juga lewat terminal:
-
-```bash
-python3 /opt/focus-blocker/focus_blocker.py
-```
-
-1. Pilih aplikasi yang mau diblokir.
-2. Klik **Mulai Fokus**, lalu konfirmasi.
-3. Klik **Selesai** untuk membuka blokir.
+Terpasang otomatis oleh `iso/build.sh`: kode di `/opt/touchgrass/app-blocker`, service menyala saat boot.
 
 ## Dependensi
 
-- Python 3
-- `python3-tk` (tampilan)
-- `python3-psutil` (memantau dan menutup proses)
+Python 3, `python3-psutil` (memantau dan menutup proses), dan `libnotify-bin` (pemberitahuan).
+
+## Cara menjalankan untuk uji coba
+
+```bash
+python3 app-blocker/focus_blocker.py --sekali
+```
+
+Memakai config dan status sistem. Untuk file sendiri, isi `TOUCHGRASS_CONFIG` dan `TOUCHGRASS_STATE`.
+Aplikasi di daftar benar-benar ditutup, jadi simpan dulu pekerjaan.
 
 ## Contoh konfigurasi
 
-Di `focus_blocker.py`:
+```json
+{"blocklist": {"apps": ["steam", "mousepad"]}}
+```
 
-- `DILINDUNGI`: proses penting yang tidak boleh ditutup.
-- `ALIAS`: aplikasi yang nama prosesnya berbeda, contoh `"libreoffice": {"soffice.bin"}`.
+Isinya nama program dari baris `Exec=` di file `.desktop` (lihat `docs/kontrak.md`). Aplikasi yang nama prosesnya
+berbeda didaftarkan di `ALIAS`, contoh `"libreoffice": {"soffice.bin"}`.
 
 ## Langkah pengujian
 
-1. Buka Mousepad (kosong).
-2. Pilih Mousepad di Focus Blocker, klik **Mulai Fokus**.
-3. Mousepad harus tertutup, termasuk saat dibuka lagi.
-4. Klik **Selesai**, Mousepad harus bisa dibuka.
+```bash
+cd app-blocker && python3 -m unittest discover -s tests -t .
+```
+
+Di TouchGrass OS:
+
+1. Pengaturan > Aplikasi Diblokir, centang Mousepad, lalu Simpan.
+2. Buka Mousepad (kosong), lalu mulai sesi fokus di Pomodoro.
+3. Mousepad tertutup dan muncul pemberitahuan, termasuk saat dibuka lagi.
+4. Tekan Jeda atau tunggu istirahat: Mousepad bisa dibuka.
+
+Log: `journalctl -u touchgrass-appblocker`
 
 ## Status dan bug yang belum selesai
 
-Sudah diuji di VirtualBox dengan Mousepad.
-
-- Belum tersambung ke pomodoro.
-- Menutup jendela aplikasi akan menghentikan pemblokiran.
 - Aplikasi yang diblokir ditutup tanpa menyimpan pekerjaan.
-- Pilihan aplikasi belum tersimpan.
-- Belum diuji ke semua aplikasi.
+- Aplikasi yang berjalan sebagai root (mis. Synaptic) tidak ditutup.
+- Kalau Zen Mode dan sesi fokus berjalan bersamaan, aplikasi harus lolos keduanya.

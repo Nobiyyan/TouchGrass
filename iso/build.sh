@@ -30,10 +30,11 @@ echo "[2/6] Paket yang dibutuhkan modul"
 # libnotify-bin               : notify-send
 # gnome-session-canberra      : canberra-gtk-play (bunyi pergantian sesi)
 # pkexec                      : minta kata sandi saat menyimpan dari Pengaturan
+# python3-psutil              : app-blocker memantau dan menutup proses
 apt-get install -y \
     python3-gi gir1.2-gtk-3.0 python3-gi-cairo \
     libnotify-bin gnome-session-canberra sound-theme-freedesktop \
-    pkexec
+    pkexec python3-psutil
 
 echo "[3/6] Branding nama OS"
 # ID=ubuntu sengaja tidak diubah supaya apt dan installer tetap jalan.
@@ -115,6 +116,16 @@ if [ -f "$WEB_DIR/blocker.py" ]; then
         ln -sf "/etc/systemd/system/$unit" "/etc/systemd/system/multi-user.target.wants/$unit"
     done
     echo "  + web blocker (service pemblokir + halaman blokir)"
+fi
+
+# App Blocker: service root yang menutup aplikasi di blocklist.apps selama sesi fokus.
+APP_DIR=/opt/touchgrass/app-blocker
+if [ -f "$APP_DIR/focus_blocker.py" ]; then
+    install -Dm644 "$APP_DIR/touchgrass-appblocker.service" /etc/systemd/system/touchgrass-appblocker.service
+    mkdir -p /etc/systemd/system/multi-user.target.wants
+    ln -sf /etc/systemd/system/touchgrass-appblocker.service \
+        /etc/systemd/system/multi-user.target.wants/touchgrass-appblocker.service
+    echo "  + app blocker (service pemblokir)"
 fi
 
 # Pengaturan: launcher di menu. Jendelanya jalan sebagai user biasa, sedangkan yang menulis
