@@ -84,7 +84,57 @@ if [ -f "$POMO_DESKTOP" ]; then
 fi
 
 echo "[6/6] Aset tampilan"
-# TODO: wallpaper dan config default ke /etc/skel (menunggu desain dari Azzuri).
+WALL_SRC="$REPO/iso/assets/touchgrass-wallpaper.png"
+WALL=/usr/share/backgrounds/touchgrass/touchgrass-wallpaper.png
+if [ -f "$WALL_SRC" ]; then
+    install -Dm644 "$WALL_SRC" "$WALL"
+
+    # a) Config default XFCE untuk user baru (lokasi persisnya beda tiap rilis, jadi dicari).
+    for xml in $(grep -rlE 'name="(last-image|image-path)"' /etc/xdg --include=xfce4-desktop.xml 2>/dev/null); do
+        sed -i -E "s#(name=\"(last-image|image-path)\" type=\"string\" value=\")[^\"]*#\1${WALL}#g" "$xml"
+        echo "  + wallpaper default di $xml"
+    done
+
+    # b) File wallpaper bawaan Xubuntu diarahkan ke wallpaper TouchGrass.
+    XUBUNTU_WALL=/usr/share/xfce4/backdrops/xubuntu-wallpaper.png
+    if [ -e "$XUBUNTU_WALL" ] || [ -L "$XUBUNTU_WALL" ]; then
+        ln -sf "$WALL" "$XUBUNTU_WALL"
+        echo "  + $XUBUNTU_WALL -> $WALL"
+    fi
+
+    # c) Latar layar login (lightdm-gtk-greeter); file belakangan menimpa yang sebelumnya.
+    install -d /usr/share/lightdm/lightdm-gtk-greeter.conf.d
+    printf '[greeter]\nbackground=%s\n' "$WALL" > /usr/share/lightdm/lightdm-gtk-greeter.conf.d/99_touchgrass.conf
+
+    # d) Cadangan: saat login pertama, pasang wallpaper di semua monitor yang sudah dibuat
+    #    xfdesktop (nama monitor beda tiap laptop/VM). Hanya sekali, supaya pilihan
+    #    wallpaper pengguna sendiri tidak ditimpa.
+    cat > /usr/local/bin/touchgrass-set-wallpaper <<EOF
+#!/bin/sh
+MARK="\$HOME/.config/touchgrass/wallpaper-set"
+[ -f "\$MARK" ] && exit 0
+sleep 5
+n=0
+for p in \$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/(last-image|image-path)\$'); do
+    xfconf-query -c xfce4-desktop -p "\$p" -s "$WALL" && n=\$((n + 1))
+done
+if [ "\$n" -gt 0 ]; then
+    mkdir -p "\$(dirname "\$MARK")" && touch "\$MARK"
+fi
+EOF
+    chmod 755 /usr/local/bin/touchgrass-set-wallpaper
+    cat > /etc/xdg/autostart/touchgrass-wallpaper.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=TouchGrass Wallpaper
+Exec=/usr/local/bin/touchgrass-set-wallpaper
+NoDisplay=true
+OnlyShowIn=XFCE;
+EOF
+    echo "  + wallpaper TouchGrass ($WALL)"
+else
+    echo "  - wallpaper belum ada di iso/assets, dilewati"
+fi
 
 apt-get clean
 echo "Selesai. Cek: grep PRETTY_NAME /usr/lib/os-release"
