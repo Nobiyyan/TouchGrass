@@ -83,6 +83,11 @@ cd pomodoro
 python3 -m unittest -v
 ```
 
+## Layar Touch Grass dan rumput yang tumbuh
+
+- **Layar Touch Grass**: saat istirahat dimulai, layar penuh hijau muncul dengan hitung mundur istirahat, tips rehat, dan rumput hari ini. Tutup dengan tombol "Lewati" atau Esc (timer istirahat tetap berjalan); otomatis tertutup saat fokus dimulai lagi atau timer dihentikan. Matikan lewat config: `{"timer": {"break_screen": false}}`.
+- **Rumput yang tumbuh**: di Catatan Belajar dan di Layar Touch Grass. Makin banyak sesi fokus selesai hari ini, makin tinggi dan rimbun; penuh saat jumlah sesi = `timer.rounds`. Logika di `grass_model.py` (tanpa GTK), gambar di `grass.py` (cairo, paket `python3-gi-cairo`).
+
 ## Status dan bug yang belum selesai
 
 Selesai: siklus fokus/istirahat/istirahat panjang, jeda/lanjut/berhenti, penulisan `state.json`, baca config, Catatan Belajar (logika dan tampilan), tampilan GTK 3, notifikasi dan bunyi, file peluncur, unit test.

@@ -24,10 +24,11 @@ apt-get update
 
 echo "[2/6] Paket yang dibutuhkan modul"
 # python3-gi + gir1.2-gtk-3.0 : GUI GTK 3 (pomodoro, settings, exam-mode)
+# python3-gi-cairo            : gambar rumput di Pomodoro (cairo untuk PyGObject)
 # libnotify-bin               : notify-send
 # gnome-session-canberra      : canberra-gtk-play (bunyi pergantian sesi)
 apt-get install -y \
-    python3-gi gir1.2-gtk-3.0 \
+    python3-gi gir1.2-gtk-3.0 python3-gi-cairo \
     libnotify-bin gnome-session-canberra sound-theme-freedesktop
 
 echo "[3/6] Branding nama OS"
@@ -47,7 +48,7 @@ chmod 1777 /var/lib/touchgrass
 # blocklist.sites = daftar situs bawaan dari web-blocker/default_sites.json (Nawab).
 cat > /etc/touchgrass/config.json <<'EOF'
 {
-  "timer": {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4},
+  "timer": {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4, "break_screen": true},
   "blocklist": {
     "apps": [],
     "sites": [

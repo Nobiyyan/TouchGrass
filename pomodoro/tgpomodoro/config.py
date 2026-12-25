@@ -48,3 +48,19 @@ def load_timer_config(path: str | Path | None = None) -> TimerConfig:
             log.warning("timer.%s=%r tidak valid, pakai %s", f.name, v, default)
             values[f.name] = default
     return TimerConfig(**values)
+
+
+def load_break_screen_enabled(path: str | Path | None = None) -> bool:
+    """timer.break_screen di config.json: tampilkan Layar Touch Grass saat istirahat.
+
+    Bawaan True. Hanya nilai false (boolean) yang mematikan; file hilang/rusak -> True.
+    """
+    path = Path(path) if path else paths.config_path()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    section = raw.get("timer") if isinstance(raw, dict) else None
+    if isinstance(section, dict) and section.get("break_screen") is False:
+        return False
+    return True

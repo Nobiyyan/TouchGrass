@@ -14,12 +14,14 @@ Blokir aktif hanya kalau state == "focus".
 
 ## Config (satu file, tiap modul pegang section-nya)
 {
-  "timer":   {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4},
+  "timer":   {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4, "break_screen": true},
   "blocklist": {"apps": [], "sites": []},
   "exam":    {"allow_apps": [], "allow_sites": [], "duration_min": 60, "supervisor_hash": ""},
   "security": {"settings_password_hash": "", "emergency_hash": ""},
   "autostart": {"max_apps": 5, "apps": []}
 }
+
+`timer.break_screen`: tampilkan Layar Touch Grass (layar penuh) saat istirahat. Bawaan `true`; hanya `false` yang mematikan.
 
 ## Pemilik section
 | Section | Ditulis oleh | Dibaca oleh |

@@ -15,8 +15,11 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import notify  # noqa: E402
-from .config import load_timer_config  # noqa: E402
+from .break_screen import BreakScreen  # noqa: E402
+from .config import load_break_screen_enabled, load_timer_config  # noqa: E402
 from .engine import FOCUS, NOTIFICATION_TEXT, Engine  # noqa: E402
+from .grass import GrassWidget  # noqa: E402
+from .grass_model import progress, stage_text  # noqa: E402
 from .state_file import StateWriter  # noqa: E402
 from .stats import StudyStats, Summary  # noqa: E402
 from .view_model import build_view  # noqa: E402
@@ -55,6 +58,14 @@ button.suggested-action:hover { background-color: shade(@tg_accent, 1.08); }
            border: none; background: none; box-shadow: none; }
 .tg-link label { color: @tg_accent; }
 .tg-link:hover label { text-decoration-line: underline; }
+
+/* Layar Touch Grass (istirahat) */
+.tg-break { background-color: @tg_bg; }
+.tg-break-badge { font-size: 13px; font-weight: bold; color: @tg_bg; background-color: @tg_accent;
+                  border-radius: 999px; padding: 4px 14px; }
+.tg-break-title { font-size: 48px; font-weight: 800; color: @tg_text; }
+.tg-break-tip   { font-size: 17px; color: @tg_muted; }
+.tg-break-time  { font-size: 84px; font-weight: 800; color: @tg_accent; font-feature-settings: "tnum"; }
 """
 
 
@@ -70,6 +81,7 @@ class TimerWindow(Gtk.ApplicationWindow):
         self._cfg = load_timer_config()
         self._manual_start = False
         self._ticks = 0
+        self._break_screen = None
 
         self.set_decorated(False)
         self.set_resizable(False)
@@ -128,6 +140,12 @@ class TimerWindow(Gtk.ApplicationWindow):
     def _build_stats_page(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         page.pack_start(Gtk.Label(label="<b>Catatan belajar</b>", xalign=0, use_markup=True), False, False, 0)
+
+        self._stats_grass = GrassWidget(height=70)  # rumput tumbuh tiap sesi fokus selesai
+        self._stats_story = Gtk.Label(xalign=0, wrap=True, max_width_chars=30)
+        self._stats_story.get_style_context().add_class("tg-dim")
+        page.pack_start(self._stats_grass, False, False, 0)
+        page.pack_start(self._stats_story, False, False, 0)
 
         grid = Gtk.Grid(row_spacing=8, column_spacing=12)
         self._stat_vals = []
@@ -216,11 +234,43 @@ class TimerWindow(Gtk.ApplicationWindow):
             self._refresh_stats()
         if ev.name.endswith("_started"):
             self._cfg = load_timer_config()
+        if ev.name in ("short_break_started", "long_break_started"):
+            self._open_break_screen(long_break=ev.name == "long_break_started")
+        elif ev.name in ("focus_started", "stopped"):
+            self._close_break_screen()
         text = NOTIFICATION_TEXT.get(ev.name)
         if text and not (self._manual_start and ev.name == "focus_started"):
             notify.notify(text)
             if not notify.play_sound():
                 Gdk.beep()
+
+    # ---------- Layar Touch Grass ----------
+    def _open_break_screen(self, long_break: bool):
+        self._close_break_screen()
+        if not load_break_screen_enabled():
+            return
+        try:
+            sessions = self.stats.today().sessions
+        except OSError:
+            sessions = 0
+        try:  # fitur tampilan: kalau gagal, timer tetap jalan
+            screen = BreakScreen(lambda: self.engine.snapshot.remaining_sec, sessions,
+                                 self._cfg.rounds, long_break)
+            screen.connect("destroy", self._on_break_screen_destroyed)
+            self._break_screen = screen
+            screen.show_fullscreen()
+        except Exception:
+            log.exception("Layar Touch Grass gagal dibuka")
+            self._break_screen = None
+
+    def _on_break_screen_destroyed(self, screen):
+        if self._break_screen is screen:
+            self._break_screen = None
+
+    def _close_break_screen(self):
+        screen, self._break_screen = self._break_screen, None
+        if screen is not None:
+            screen.destroy()
 
     def _on_tick(self):
         try:
@@ -251,6 +301,8 @@ class TimerWindow(Gtk.ApplicationWindow):
             today = week = Summary(0, 0)
         for label_, value in zip(self._stat_vals, (today.sessions, today.minutes, week.minutes)):
             label_.set_text(str(value))
+        self._stats_grass.set_progress(progress(today.sessions, self._cfg.rounds))
+        self._stats_story.set_text(stage_text(today.sessions, self._cfg.rounds))
 
 
 class App(Gtk.Application):
