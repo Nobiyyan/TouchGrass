@@ -19,7 +19,13 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from . import client  # noqa: E402
 from .apps import installed_apps  # noqa: E402
-from .model import EXAM_DURATION, TIMER_LIMITS, Draft, SettingsError  # noqa: E402
+from .model import (
+    EXAM_DURATION,
+    TIMER_LIMITS,
+    MAX_AUTOSTART_APPS,
+    Draft,
+    SettingsError
+)  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -184,39 +190,150 @@ class SiteList(Gtk.Box):
 
 
 class AppList(Gtk.Box):
-    """Daftar aplikasi terpasang yang bisa dicentang, dengan kolom cari."""
+    """Daftar aplikasi terpasang dengan checkbox dan kolom pencarian."""
 
     def __init__(self, draft, section, key, apps, on_change, min_height=0):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        super().__init__(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=8
+        )
+
         chosen = draft.values[section][key]
         known = {program for program, _name in apps}
-        # Yang ada di config tapi tidak terpasang tetap ditampilkan supaya bisa dilepas.
-        rows = [(p, n, True) for p, n in apps] + [(p, p, False) for p in chosen if p not in known]
-        rows.sort(key=lambda r: (r[0] not in chosen, r[1].lower()))
 
-        self._search = Gtk.SearchEntry(placeholder_text="Cari aplikasi")
-        self._list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        rows = [(p, n, True) for p, n in apps] + [
+            (p, p, False) for p in chosen if p not in known
+        ]
+
+        rows.sort(
+            key=lambda r: (r[0] not in chosen, r[1].lower())
+        )
+
+        self._search = Gtk.SearchEntry(
+            placeholder_text="Cari aplikasi"
+        )
+
+        self._list = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE
+        )
+
+        self._error = _label(
+            "",
+            "tg-status",
+            "error",
+            wrap=True,
+            no_show_all=True
+        )
+
+        self._restoring = False
+
+        def on_toggle(check, program):
+            if self._restoring:
+                return
+
+            try:
+                draft.set_item(
+                    section,
+                    key,
+                    program,
+                    check.get_active()
+                )
+
+            except SettingsError as exc:
+                # Kembalikan checkbox ke keadaan sebelumnya.
+                self._restoring = True
+
+                try:
+                    check.set_active(
+                        program in draft.values[section][key]
+                    )
+                finally:
+                    self._restoring = False
+
+                self._error.set_text(str(exc))
+                self._error.show()
+                return
+
+            self._error.hide()
+            on_change()
+
         for program, name, installed in rows:
-            check = Gtk.CheckButton(active=program in chosen)
+            check = Gtk.CheckButton(
+                active=program in chosen
+            )
+
             text = _vbox()
-            text.pack_start(_label(name, ellipsize=Pango.EllipsizeMode.END), False, False, 0)
+
+            text.pack_start(
+                _label(
+                    name,
+                    ellipsize=Pango.EllipsizeMode.END
+                ),
+                False, False, 0
+            )
+
             if not installed:
-                text.pack_start(_label("Tidak terpasang", "tg-dim"), False, False, 0)
+                text.pack_start(
+                    _label("Tidak terpasang", "tg-dim"),
+                    False, False, 0
+                )
+
             check.add(text)
-            check.connect("toggled", lambda c, p=program: (
-                draft.set_item(section, key, p, c.get_active()), on_change()))
-            row = Gtk.ListBoxRow(activatable=False, selectable=False)
+
+            check.connect(
+                "toggled",
+                on_toggle,
+                program
+            )
+
+            row = Gtk.ListBoxRow(
+                activatable=False,
+                selectable=False
+            )
+
             row.search_text = f"{name} {program}".lower()
             row.add(check)
+
             self._list.add(row)
-        empty = _style(Gtk.Label(label="Tidak ada aplikasi yang cocok.", margin=20), "tg-dim")
+
+        empty = _style(
+            Gtk.Label(
+                label="Tidak ada aplikasi yang cocok.",
+                margin=20
+            ),
+            "tg-dim"
+        )
+
         empty.show()
         self._list.set_placeholder(empty)
-        self._list.set_filter_func(lambda row: self._search.get_text().strip().lower() in row.search_text)
-        self._search.connect("search-changed", lambda _e: self._list.invalidate_filter())
 
-        self.pack_start(self._search, False, False, 0)
-        self.pack_start(_scroll(self._list, "tg-card", min_height=min_height), True, True, 0)
+        self._list.set_filter_func(
+            lambda row:
+            self._search.get_text().strip().lower()
+            in row.search_text
+        )
+
+        self._search.connect(
+            "search-changed",
+            lambda _e: self._list.invalidate_filter()
+        )
+
+        self.pack_start(
+            self._search, False, False, 0
+        )
+
+        self.pack_start(
+            self._error, False, False, 0
+        )
+
+        self.pack_start(
+            _scroll(
+                self._list,
+                "tg-card",
+                min_height=min_height
+            ),
+            True, True, 0
+        )
 
 
 class SettingsWindow(Gtk.ApplicationWindow):
@@ -274,6 +391,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
             ("timer", "Timer Fokus", self._timer_page),
             ("sites", "Situs Diblokir", self._sites_page),
             ("apps", "Aplikasi Diblokir", self._apps_page),
+            ("autostart", "Aplikasi Startup", self._autostart_page),
             ("exam", "Mode Ujian", self._exam_page),
         ):
             self._stack.add_titled(build(), name, title)
@@ -345,6 +463,49 @@ class SettingsWindow(Gtk.ApplicationWindow):
             text = "Pemblokir aplikasi belum terpasang di sistem ini. Pilihan tetap disimpan, tapi belum berpengaruh."
         page = self._page("Aplikasi Diblokir", text)
         page.pack_start(AppList(self._draft, "blocklist", "apps", self._apps, self._refresh), True, True, 0)
+        return page
+
+    def _autostart_page(self):
+        page = self._page(
+            "Aplikasi Startup",
+            "Pilih aplikasi yang otomatis dibuka setelah login."
+        )
+
+        counter = _label("", "tg-section")
+
+        def update_counter():
+            total = len(
+                self._draft.values["autostart"]["apps"]
+            )
+
+            counter.set_text(
+                f"{total} dari {MAX_AUTOSTART_APPS} aplikasi dipilih"
+            )
+
+        def on_change():
+            update_counter()
+            self._refresh()
+
+        update_counter()
+
+        page.pack_start(
+            counter,
+            False, False, 0
+        )
+
+        app_list = AppList(
+            self._draft,
+            "autostart",
+            "apps",
+            self._apps,
+            on_change
+        )
+
+        page.pack_start(
+            app_list,
+            True, True, 0
+        )
+
         return page
 
     def _exam_page(self):

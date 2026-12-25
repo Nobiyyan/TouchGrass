@@ -41,7 +41,7 @@ class CleanPatch(unittest.TestCase):
 
     def test_forbidden_keys_are_refused(self):
         for patch in ({"security": {"emergency_hash": ""}}, {"exam": {"supervisor_hash": ""}},
-                      {"timer": {"lain": 1}}, {"autostart": {}}, {"timer": 5}, [], None,
+                      {"timer": {"lain": 1}}, {"autostart": {"max_apps": 6}}, {"timer": 5}, [], None,
                       {"blocklist": {"sites": "youtube.com"}}):
             with self.assertRaises(SettingsError, msg=repr(patch)):
                 clean_patch(patch)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TouchGrass Autostart
+Comment=Menjalankan aplikasi pilihan ketika login
+Exec=/usr/bin/python3 /opt/touchgrass/settings/run_autostart.py
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;

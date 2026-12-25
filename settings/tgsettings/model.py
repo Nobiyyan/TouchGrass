@@ -24,6 +24,7 @@ TIMER_LIMITS = {
 }
 EXAM_DURATION = (1, 1440, 60)  # batas yang sama dengan exam-mode
 MAX_ITEMS = 500
+MAX_AUTOSTART_APPS = 5
 
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _APP = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")
@@ -78,7 +79,7 @@ def clean_patch(patch) -> dict:
         raise SettingsError("Format perubahan tidak valid.")
     result: dict = {}
     for section, values in patch.items():
-        if section not in ("timer", "blocklist", "exam") or not isinstance(values, dict):
+        if section not in ("timer", "blocklist", "exam", "autostart") or not isinstance(values, dict):
             raise SettingsError(f"Bagian {section!r} tidak boleh diubah dari Pengaturan.")
         out = result.setdefault(section, {})
         for key, value in values.items():
@@ -94,6 +95,15 @@ def clean_patch(patch) -> dict:
                 out[key] = _clean_list(value, clean_site, "Daftar situs")
             elif (section, key) in (("blocklist", "apps"), ("exam", "allow_apps")):
                 out[key] = _clean_list(value, clean_app, "Daftar aplikasi")
+            elif section == "autostart" and key == "apps":
+                apps = _clean_list(value, clean_app, "Daftar autostart")
+
+                if len(apps) > MAX_AUTOSTART_APPS:
+                    raise SettingsError(
+                        f"Autostart maksimal {MAX_AUTOSTART_APPS} aplikasi."
+                    )
+
+                out[key] = apps
             else:
                 raise SettingsError(f"{section}.{key} tidak boleh diubah dari Pengaturan.")
     return result
@@ -120,19 +130,31 @@ def current_values(raw) -> dict:
     """Isi config.json -> nilai yang ditampilkan GUI. Yang hilang/rusak diganti bawaan."""
     raw = raw if isinstance(raw, dict) else {}
     timer, block, exam = _section(raw, "timer"), _section(raw, "blocklist"), _section(raw, "exam")
+    autostart = _section(raw, "autostart")
 
     def number(section, key, limits):
         v = section.get(key)
         return v if type(v) is int and limits[0] <= v <= limits[1] else limits[2]
 
     return {
-        "timer": {**{k: number(timer, k, lim) for k, lim in TIMER_LIMITS.items()},
-                  "break_screen": timer.get("break_screen") is not False},
-        "blocklist": {"apps": _valid_items(block.get("apps"), clean_app),
-                      "sites": _valid_items(block.get("sites"), clean_site)},
-        "exam": {"allow_apps": _valid_items(exam.get("allow_apps"), clean_app),
-                 "allow_sites": _valid_items(exam.get("allow_sites"), clean_site),
-                 "duration_min": number(exam, "duration_min", EXAM_DURATION)},
+        "timer": {
+            **{k: number(timer, k, lim) for k, lim in TIMER_LIMITS.items()},
+            "break_screen": timer.get("break_screen") is not False
+        },
+        "blocklist": {
+            "apps": _valid_items(block.get("apps"), clean_app),
+            "sites": _valid_items(block.get("sites"), clean_site)
+        },
+        "exam": {
+            "allow_apps": _valid_items(exam.get("allow_apps"), clean_app),
+            "allow_sites": _valid_items(exam.get("allow_sites"), clean_site),
+            "duration_min": number(exam, "duration_min", EXAM_DURATION)
+        },
+        "autostart": {
+            "apps": _valid_items(
+                autostart.get("apps"), clean_app
+            )[:MAX_AUTOSTART_APPS]
+        },
     }
 
 
@@ -186,7 +208,19 @@ class Draft:
 
     def set_item(self, section: str, key: str, item: str, present: bool) -> None:
         items = self.values[section][key]
+
+        is_autostart = section == "autostart" and key == "apps"
+
+        if is_autostart:
+            item = clean_app(item)
+
         if present and item not in items:
+            if is_autostart and len(items) >= MAX_AUTOSTART_APPS:
+                raise SettingsError(
+                    f"Autostart maksimal {MAX_AUTOSTART_APPS} aplikasi."
+                )
+
             items.append(item)
+
         elif not present and item in items:
             items.remove(item)

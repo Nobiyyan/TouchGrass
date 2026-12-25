@@ -145,6 +145,14 @@ if [ -f "$SETTINGS_DIR/tgsettings/save.py" ]; then
     echo "  + pengaturan (launcher + penyimpan root)"
 fi
 
+# Autostart aplikasi pilihan pengguna.
+if [ -f "$SETTINGS_DIR/touchgrass-autostart.desktop" ]; then
+    install -Dm644 "$SETTINGS_DIR/touchgrass-autostart.desktop" \
+        /etc/xdg/autostart/touchgrass-autostart.desktop
+
+    echo "  + autostart aplikasi pilihan pengguna"
+fi
+
 echo "[6/6] Tampilan (wallpaper, tema hijau gelap, panel, layar booting)"
 # Palet TouchGrass: latar #0F2E22, aksen #8BD450 (sama dengan wallpaper dan aplikasi).
 

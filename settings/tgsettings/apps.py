@@ -51,28 +51,60 @@ def _entry(text: str, lang: str) -> dict:
     return data
 
 
-def installed_apps(dirs=DESKTOP_DIRS, lang: str = "id") -> list[tuple[str, str]]:
-    """[(nama program, nama tampilan)], urut nama tampilan, satu baris per program."""
-    found: dict[str, str] = {}
+def installed_desktop_entries(dirs=DESKTOP_DIRS, lang: str = "id"):
+    """Mendeteksi aplikasi beserta lokasi file desktop-nya."""
+
+    found: dict[str, tuple[str, Path]] = {}
+
     for directory in dirs:
         try:
             files = sorted(Path(directory).glob("*.desktop"))
         except OSError:
             continue
+
         for file in files:
             try:
-                entry = _entry(file.read_text(encoding="utf-8", errors="replace"), lang)
+                entry = _entry(
+                    file.read_text(
+                        encoding="utf-8",
+                        errors="replace"
+                    ),
+                    lang
+                )
             except OSError:
                 continue
+
             if entry.get("Type", "Application") != "Application":
                 continue
-            if "true" in (entry.get("NoDisplay", "").lower(), entry.get("Hidden", "").lower()):
+
+            if "true" in (
+                entry.get("NoDisplay", "").lower(),
+                entry.get("Hidden", "").lower()
+            ):
                 continue
+
             name = exec_name(entry.get("Exec", ""))
+
             if not name or name in WRAPPERS or name in DESKTOP_CORE:
                 continue
+
             label = entry["Name"] or name
-            # Satu program bisa punya beberapa menu (LibreOffice Writer, Calc, ...): pakai nama terpendek.
-            if name not in found or len(label) < len(found[name]):
-                found[name] = label
-    return sorted(found.items(), key=lambda item: item[1].lower())
+
+            if name not in found or len(label) < len(found[name][0]):
+                found[name] = (label, file)
+
+    return found
+
+
+def installed_apps(dirs=DESKTOP_DIRS, lang: str = "id"):
+    """Daftar nama program dan nama tampilan untuk GUI."""
+
+    entries = installed_desktop_entries(dirs, lang)
+
+    return sorted(
+        [
+            (program, label)
+            for program, (label, file) in entries.items()
+        ],
+        key=lambda item: item[1].lower()
+    )
