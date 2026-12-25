@@ -41,10 +41,20 @@ echo "[4/6] Folder dan config bersama (lihat docs/kontrak.md)"
 # 1777: semua user boleh menulis state.json, hanya pemilik file yang boleh menghapus.
 echo 'd /run/touchgrass 1777 root root -' > /usr/lib/tmpfiles.d/touchgrass.conf
 mkdir -p /opt/touchgrass /etc/touchgrass /var/lib/touchgrass
+# blocklist.sites = daftar situs bawaan dari web-blocker/default_sites.json (Nawab).
 cat > /etc/touchgrass/config.json <<'EOF'
 {
   "timer": {"focus_min": 25, "short_break_min": 5, "long_break_min": 15, "rounds": 4},
-  "blocklist": {"apps": [], "sites": []},
+  "blocklist": {
+    "apps": [],
+    "sites": [
+      "instagram.com", "tiktok.com", "facebook.com", "m.facebook.com",
+      "x.com", "mobile.x.com", "twitter.com", "mobile.twitter.com",
+      "threads.net", "reddit.com", "old.reddit.com",
+      "youtube.com", "m.youtube.com", "youtu.be", "netflix.com",
+      "twitch.tv", "disneyplus.com", "vidio.com"
+    ]
+  },
   "exam": {"allow_apps": [], "allow_sites": [], "duration_min": 60, "supervisor_hash": ""},
   "security": {"settings_password_hash": "", "emergency_hash": ""},
   "autostart": {"max_apps": 5, "apps": []}
