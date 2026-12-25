@@ -63,14 +63,18 @@ def normalize_domain(raw: str) -> str | None:
 
 
 def expand_domains(raw_sites: list[str]) -> list[str]:
-    """Normalisasi domain dan tambahkan varian www. untuk domain utama."""
+    """Normalisasi domain dan tambahkan pasangan www./tanpa www. untuk domain utama."""
     result: set[str] = set()
     for item in raw_sites:
         domain = normalize_domain(str(item))
         if not domain:
             continue
         result.add(domain)
-        if not domain.startswith("www.") and len(domain.split(".")) == 2:
+        if domain.startswith("www."):
+            bare = domain[4:]
+            if "." in bare:
+                result.add(bare)  # www.instagram.com -> instagram.com juga diblokir
+        elif len(domain.split(".")) == 2:
             result.add(f"www.{domain}")
     return sorted(result)
 
@@ -200,9 +204,17 @@ def write_hosts(hosts_path: Path, enable: bool, domains: list[str]) -> bool:
     if new_content == old_content:
         return False
 
+    # Tulis ke file sementara lalu ganti sekaligus, supaya /etc/hosts tidak pernah
+    # setengah tertulis kalau proses mati atau listrik padam di tengah jalan.
     hosts_path.parent.mkdir(parents=True, exist_ok=True)
-    with hosts_path.open("w", encoding="utf-8", newline="\n") as fh:
+    mode = hosts_path.stat().st_mode & 0o777 if hosts_path.exists() else 0o644
+    tmp = hosts_path.with_name(hosts_path.name + ".touchgrass.tmp")
+    with tmp.open("w", encoding="utf-8", newline="\n") as fh:
         fh.write(new_content)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.chmod(tmp, mode)
+    os.replace(tmp, hosts_path)
     return True
 
 

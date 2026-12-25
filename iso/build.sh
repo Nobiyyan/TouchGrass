@@ -120,6 +120,17 @@ PY
     echo "  + mode ujian (kode demo, launcher, service penegak)"
 fi
 
+# Web Blocker: service root yang memantau state.json, plus halaman blokir lokal.
+WEB_DIR=/opt/touchgrass/web-blocker
+if [ -f "$WEB_DIR/blocker.py" ]; then
+    mkdir -p /etc/systemd/system/multi-user.target.wants
+    for unit in touchgrass-webblocker.service touchgrass-blockpage.service; do
+        install -Dm644 "$WEB_DIR/$unit" "/etc/systemd/system/$unit"
+        ln -sf "/etc/systemd/system/$unit" "/etc/systemd/system/multi-user.target.wants/$unit"
+    done
+    echo "  + web blocker (service pemblokir + halaman blokir)"
+fi
+
 echo "[6/6] Aset tampilan"
 WALL_SRC="$REPO/iso/assets/touchgrass-wallpaper.png"
 WALL=/usr/share/backgrounds/touchgrass/touchgrass-wallpaper.png
