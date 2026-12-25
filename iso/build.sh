@@ -15,7 +15,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="1.0"
+VERSION="1.2"
 
 echo "[1/6] Sumber paket"
 # Sumber 'cdrom' dari ISO tidak bisa dibaca di chroot dan bikin apt update error.
