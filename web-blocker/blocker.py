@@ -55,8 +55,10 @@ def normalize_domain(raw: str) -> str | None:
         return None
     if "://" not in text:
         text = "http://" + text
-    parsed = urlparse(text)
-    host = (parsed.hostname or "").strip(".")
+    try:
+        host = (urlparse(text).hostname or "").strip(".")
+    except ValueError:  # alamat rusak, mis. "http://[salah": lewati entri ini saja
+        return None
     if not host or "." not in host or any(ch.isspace() for ch in host):
         return None
     return host

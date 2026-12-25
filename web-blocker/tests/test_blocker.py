@@ -26,11 +26,19 @@ class TestDomainNormalization(unittest.TestCase):
         self.assertIsNone(blocker.normalize_domain("# komentar"))
         self.assertIsNone(blocker.normalize_domain("localhost"))
 
-    def test_expand_domains_adds_www_only_for_root_domain(self):
+    def test_expand_domains_pairs_www_only_for_root_domain(self):
+        # youtube.com ikut memblokir www.youtube.com, dan www.x.com ikut memblokir x.com
         result = blocker.expand_domains(["youtube.com", "m.youtube.com", "www.x.com"])
         self.assertEqual(
             result,
-            ["m.youtube.com", "www.x.com", "www.youtube.com", "youtube.com"],
+            ["m.youtube.com", "www.x.com", "www.youtube.com", "x.com", "youtube.com"],
+        )
+
+    def test_malformed_entry_is_skipped_and_others_still_blocked(self):
+        self.assertIsNone(blocker.normalize_domain("http://[salah"))
+        self.assertEqual(
+            blocker.expand_domains(["http://[salah", "youtube.com"]),
+            ["www.youtube.com", "youtube.com"],
         )
 
 
