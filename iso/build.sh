@@ -6,6 +6,8 @@
 #      (drag & drop folder ke jendela terminal Cubic, atau tombol copy di kiri atas).
 #   2. Jalankan:  bash /root/touchgrass/iso/build.sh
 #   3. Klik Next sampai Generate. Kompresi: zstd.
+#   4. Setelah Cubic selesai, di terminal biasa: python3 iso/brand_iso.py <ISO hasil Cubic> [folder tujuan]
+#      Hasilnya ISO baru dengan menu GRUB dan logo booting TouchGrass. ISO dari Cubic tidak diubah.
 #
 # Semua perubahan ISO dicatat di sini supaya bisa diulang.
 # Basis: xubuntu-26.04-desktop-amd64.iso. Jangan hapus snap firefox, snapd,
@@ -259,8 +261,9 @@ echo "  + tampilan TouchGrass (wallpaper, tema, panel)"
 
 # d) Layar booting (Plymouth): logo dan rumput yang tumbuh. Tema bawaan Xubuntu memakai modul
 #    yang sama (script.so). initrd sengaja TIDAK dibuat ulang di sini: initrd ISO live berisi
-#    casper, dan kalau rusak ISO tidak bisa boot. Jadi logo muncul saat ISO live dimatikan dan
-#    di sistem yang sudah terinstal (initrd-nya dibuat ulang oleh installer).
+#    casper, dan kalau rusak ISO tidak bisa boot. Dari sini logo muncul saat ISO live dimatikan dan
+#    di sistem yang sudah terinstal (initrd-nya dibuat ulang oleh installer). Logo saat ISO live
+#    dinyalakan dipasang iso/brand_iso.py sebagai file terpisah.
 PLY_SRC="$REPO/iso/plymouth/touchgrass"
 PLY_DIR=/usr/share/plymouth/themes/touchgrass
 if [ -f "$PLY_SRC/touchgrass.plymouth" ] && ls /usr/lib/*/plymouth/script.so >/dev/null 2>&1; then

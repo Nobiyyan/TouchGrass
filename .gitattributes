@@ -3,3 +3,4 @@
 settings/touchgrass-settings-save text eol=lf
 iso/plymouth/touchgrass/*.plymouth text eol=lf
 iso/plymouth/touchgrass/*.script text eol=lf
+iso/grub/touchgrass/theme.txt text eol=lf

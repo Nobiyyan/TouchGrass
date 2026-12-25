@@ -1,0 +1,79 @@
+# Tema menu GRUB TouchGrass. Gambar dan font dibuat oleh iso/make_assets.py.
+# Logo dan daun berada di posisi yang sama dengan layar booting (iso/plymouth), supaya tidak melompat.
+# Muat dari layar 800x600 ke atas. Kalau pilihannya tidak muat semua, muncul garis gulir di kanan menu.
+
+title-text: ""
+desktop-color: "#013126"
+
+# Setelah Enter ditekan, GRUB membuka jendela teks; 640x384 adalah ukuran terkecil yang diizinkan.
+# Warnanya sama dengan latar, window_s.png menutupi sisa menu di bawahnya, dan brand_iso.py mengisinya
+# dengan loading.png (logo di posisi yang sama). Jadi yang terlihat: menu hilang, logo tetap di tempat.
+terminal-font: "GNU Unifont Regular 16"
+terminal-box: "window_*.png"
+terminal-left: "50%-320"
+terminal-top: "50%-192"
+terminal-width: "640"
+terminal-height: "384"
+terminal-border: "0"
+
++ image {
+    left = 50%+320
+    top = 55%
+    width = 50%-320
+    height = 45%
+    file = "leaf.png"
+}
+
++ image {
+    left = 50%-201
+    top = 50%-175
+    width = 402
+    height = 258
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 50%-220
+    top = 50%+104
+    width = 440
+    height = 50%-154
+    item_font = "TouchGrass Bold 18"
+    item_color = "#C9D8CF"
+    selected_item_color = "#013126"
+    item_height = 18
+    item_padding = 0
+    item_spacing = 24
+    item_icon_space = 9
+    icon_width = 0
+    icon_height = 0
+    item_pixmap_style = "item_*.png"
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = true
+    scrollbar_slice = "center"
+    scrollbar_width = 4
+    scrollbar_left_pad = 8
+    scrollbar_right_pad = 0
+    scrollbar_frame = "track_*.png"
+    scrollbar_thumb = "scroll_*.png"
+}
+
++ label {
+    left = 50%-220
+    top = 100%-50
+    width = 440
+    align = "center"
+    font = "TouchGrass Regular 14"
+    color = "#C9D8CF"
+    text = "Panah atas/bawah: pilih     Enter: mulai"
+}
+
++ label {
+    id = "__timeout__"
+    left = 50%-220
+    top = 100%-30
+    width = 440
+    align = "center"
+    font = "TouchGrass Regular 14"
+    color = "#8BD450"
+    text = "Mulai otomatis dalam %d detik"
+}

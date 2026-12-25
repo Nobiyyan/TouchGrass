@@ -1,24 +1,66 @@
 /* TouchGrass OS: logo di tengah, rumput tumbuh di bawahnya selama booting.
- * Gambar dibuat oleh iso/plymouth/make_assets.py. */
+ * Gambar dibuat oleh iso/make_assets.py. */
 
 /* Warna latar sama dengan wallpaper, supaya perpindahan ke layar login halus. */
 Window.SetBackgroundTopColor(0.004, 0.192, 0.149);
 Window.SetBackgroundBottomColor(0.004, 0.192, 0.149);
 
-center_x = Window.GetX() + Window.GetWidth() / 2;
-center_y = Window.GetY() + Window.GetHeight() / 2;
-
 logo_image = Image("logo.png");
 logo_sprite = Sprite(logo_image);
-logo_sprite.SetPosition(center_x - logo_image.GetWidth() / 2, center_y - 175, 1);
 
-/* ---------- rumput ---------- */
+leaf_image = Image("leaf.png");
+leaf_sprite = Sprite();
+leaf_width = 0;
+leaf_height = 0;
+
 frame_count = 24;
 for (i = 0; i < frame_count; i++)
     frames[i] = Image("grass-" + i + ".png");
-
 grass_sprite = Sprite(frames[0]);
-grass_sprite.SetPosition(center_x - frames[0].GetWidth() / 2, center_y + 110, 1);
+
+/* Teks: kata sandi disk terenkripsi dan pesan sistem. */
+prompt.sprite = Sprite();
+stars.sprite = Sprite();
+message.sprite = Sprite();
+
+/* ---------- posisi ---------- */
+fun place_text(item, y) {
+    if (item.image)
+        item.sprite.SetPosition(center_x - item.image.GetWidth() / 2, y, 2);
+}
+
+/* Daun di pojok kanan bawah, seukuran dan setempat dengan menu GRUB (iso/grub). */
+fun place_leaf(width, height) {
+    if (width <= 0) {
+        leaf_sprite.SetOpacity(0);
+        return;
+    }
+    if (width != leaf_width || height != leaf_height) {
+        global.leaf_width = width;
+        global.leaf_height = height;
+        leaf_sprite.SetImage(leaf_image.Scale(width, height));
+    }
+    leaf_sprite.SetOpacity(1);
+    leaf_sprite.SetPosition(Window.GetX() + Window.GetWidth() - width,
+                            Window.GetY() + Window.GetHeight() - height, 0);
+}
+
+/* Dipanggil lagi tiap kali layar berganti: di tengah booting, Plymouth pindah dari layar
+ * sementara ke driver grafis asli, dan resolusinya bisa berbeda. */
+fun layout() {
+    global.center_x = Window.GetX() + Window.GetWidth() / 2;
+    global.center_y = Window.GetY() + Window.GetHeight() / 2;
+    logo_sprite.SetPosition(center_x - logo_image.GetWidth() / 2, center_y - 175, 1);
+    place_leaf(Math.Int(Window.GetWidth() / 2) - 320, Math.Int(Window.GetHeight() * 0.45));
+    grass_sprite.SetPosition(center_x - frames[0].GetWidth() / 2, center_y + 110, 1);
+    place_text(prompt, center_y + 185);
+    place_text(stars, center_y + 210);
+    place_text(message, Window.GetY() + Window.GetHeight() - 40);
+}
+layout();
+Plymouth.SetDisplayHotplugFunction(layout);
+
+/* ---------- animasi ---------- */
 tick = 0;
 
 /* Dipanggil 50 kali per detik: tumbuh penuh sekitar 5 detik, lalu bergerak pelan naik turun. */
@@ -32,39 +74,45 @@ fun refresh_callback() {
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-/* ---------- teks: kata sandi disk terenkripsi dan pesan sistem ---------- */
-prompt_sprite = Sprite();
-bullet_sprite = Sprite();
-message_sprite = Sprite();
-
-fun show_text(sprite, text, y) {
-    image = Image.Text(text, 1, 1, 1);
-    sprite.SetImage(image);
-    sprite.SetPosition(center_x - image.GetWidth() / 2, y, 2);
-    sprite.SetOpacity(1);
+/* ---------- teks ---------- */
+fun show_text(item, text) {
+    if (!text || text == "") {
+        item.image = NULL;
+        item.sprite.SetOpacity(0);
+    } else {
+        item.image = Image.Text(text, 1, 1, 1);
+        item.sprite.SetImage(item.image);
+        item.sprite.SetOpacity(1);
+        layout();
+    }
 }
 
-fun password_callback(prompt, bullets) {
-    show_text(prompt_sprite, prompt, center_y + 185);
-    stars = "";
+fun password_callback(text, bullets) {
+    show_text(prompt, text);
+    typed = "";
     for (i = 0; i < bullets && i < 40; i++)
-        stars += "*";
-    show_text(bullet_sprite, stars, center_y + 210);
+        typed += "*";
+    show_text(stars, typed);
 }
 Plymouth.SetDisplayPasswordFunction(password_callback);
 
 fun normal_callback() {
-    prompt_sprite.SetOpacity(0);
-    bullet_sprite.SetOpacity(0);
+    show_text(prompt, "");
+    show_text(stars, "");
 }
 Plymouth.SetDisplayNormalFunction(normal_callback);
 
+/* Pesan sistem kadang diberi awalan yang tidak untuk ditampilkan. */
 fun message_callback(text) {
-    show_text(message_sprite, text, Window.GetY() + Window.GetHeight() - 40);
+    if (text.SubString(0, 5) == "keys:")
+        text = text.SubString(5, 500);
+    if (text.SubString(0, 17) == "fsckd-cancel-msg:")
+        text = text.SubString(17, 500);
+    show_text(message, text);
 }
 Plymouth.SetDisplayMessageFunction(message_callback);
 
 fun hide_message_callback(text) {
-    message_sprite.SetOpacity(0);
+    show_text(message, "");
 }
 Plymouth.SetHideMessageFunction(hide_message_callback);
