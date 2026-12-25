@@ -14,6 +14,10 @@ ISO ditulis di versi berikutnya dengan tanda "belum dirilis".
 - Pengaturan Zen Mode bisa diubah tanpa kode, kecuali selama Zen Mode berjalan.
 - Menu GRUB cukup satu pilihan, "Coba atau Instal TouchGrass OS". Pilihan cadangan pindah ke "Opsi lain".
 
+### Diperbaiki
+- Kursor tidak lagi hilang di VirtualBox saat mouse ditangkap VM (tombol "Capture"), baik dengan Graphics
+  Controller VMSVGA maupun VBoxSVGA.
+
 ## 1.1 (26 Desember 2026)
 
 Versi pertama yang berisi aplikasi TouchGrass. Dibuat dari commit `1908f84`.
@@ -28,7 +32,7 @@ Versi pertama yang berisi aplikasi TouchGrass. Dibuat dari commit `1908f84`.
 - **Tampilan TouchGrass**: wallpaper, tema hijau gelap, panel, menu GRUB, dan logo booting.
 
 ### Masalah yang diketahui
-- Kursor tidak terlihat di VirtualBox dengan Graphics Controller VMSVGA. Ganti ke VBoxSVGA.
+- Kursor tidak terlihat di VirtualBox selama mouse ditangkap VM (tombol "Capture"). Diperbaiki di versi 1.2.
 - Bunyi pergantian sesi Pomodoro tidak terdengar.
 - Daftar aplikasi diblokir sudah bisa disimpan, tetapi belum berpengaruh karena App Blocker belum ada.
 - Setelah Mode Ujian selesai, Firefox perlu dibuka ulang supaya semua situs bisa dibuka lagi.

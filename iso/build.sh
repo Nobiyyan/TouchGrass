@@ -269,5 +269,19 @@ else
     echo "  ! Plymouth atau modul script.so tidak ada, layar booting bawaan dipakai"
 fi
 
+# e) Kursor di VirtualBox (VMSVGA dan VBoxSVGA) digambar di dalam layar VM. Bawaannya digambar oleh
+#    VirtualBox, dan hilang kalau mouse sedang ditangkap VM (tombol "Capture"). Hanya berlaku untuk
+#    kartu grafis VM. Baris Driver wajib ada: tanpa itu Xorg gagal jalan dan desktop tidak muncul.
+install -d /etc/X11/xorg.conf.d
+cat > /etc/X11/xorg.conf.d/30-touchgrass-cursor.conf <<'EOF'
+Section "OutputClass"
+    Identifier "TouchGrass kursor VM"
+    MatchDriver "vmwgfx|vboxvideo"
+    Driver "modesetting"
+    Option "SWcursor" "on"
+EndSection
+EOF
+echo "  + kursor digambar di dalam layar VM"
+
 apt-get clean
 echo "Selesai. Cek: grep PRETTY_NAME /usr/lib/os-release"
