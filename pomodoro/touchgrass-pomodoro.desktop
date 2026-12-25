@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TouchGrass Timer
+Comment=Pomodoro timer untuk belajar fokus
+Exec=python3 /opt/touchgrass/pomodoro/run_gui.py
+Icon=appointment-soon
+Terminal=false
+Categories=Utility;Education;
+StartupNotify=false

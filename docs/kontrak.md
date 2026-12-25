@@ -4,6 +4,7 @@
 - Config: `/etc/touchgrass/config.json` (env: TOUCHGRASS_CONFIG)
 - Status timer: `/run/touchgrass/state.json` (env: TOUCHGRASS_STATE)
 - Status ujian: `/var/lib/touchgrass/exam.json` (harus bertahan setelah reboot)
+- Catatan Belajar: `~/.local/share/touchgrass/stats.json` (env: TOUCHGRASS_STATS), per pengguna, lokal
 
 ## Status timer (ditulis pomodoro, dibaca app-blocker dan web-blocker)
 {"state": "focus", "remaining_sec": 1500, "round": 1, "updated_at": "2026-12-03T10:00:00"}
@@ -29,5 +30,38 @@ Blokir aktif hanya kalau state == "focus".
 | exam | settings, exam-mode | exam-mode |
 | security | settings, exam-mode | semua |
 | autostart | settings | sistem |
+
+## Catatan Belajar (ditulis pomodoro)
+{"days": {"2026-12-09": {"sessions": 3, "minutes": 75}}}
+
+- Hanya sesi fokus yang waktunya habis penuh yang dihitung. Dihentikan di tengah = tidak dihitung.
+- Satu file per pengguna, tersimpan lokal di laptop, tidak dikirim ke mana pun.
+- Minggu dihitung Senin sampai Minggu.
+- Hanya pomodoro yang menulis. Modul lain yang ingin menampilkan statistik cukup membaca.
+
+## Aturan membaca status timer (app-blocker dan web-blocker)
+- File tidak ada, tidak bisa dibaca, atau bukan JSON valid: anggap tidak sedang fokus (jangan blokir).
+- Timer menulis ulang file minimal tiap 5 detik, termasuk saat paused/idle. Kalau `updated_at` lebih tua dari 15 detik, anggap timer mati dan jangan blokir. Ini mencegah blokir menyangkut kalau timer crash saat state "focus".
+- Hanya pomodoro yang menulis file ini.
+- Aturan ini hanya untuk Mode Fokus. Mode Ujian memakai `exam.json`, bukan file ini.
+
+## Keputusan tim (2026-12-20)
+Dijawab Rayyan (PM) ke Fursan: ketiga hal ini bebas diatur modul pomodoro. Tetap perlu persetujuan pemilik modul lain lewat PR.
+
+| Hal | Keputusan | Catatan |
+|---|---|---|
+| Toolkit GUI | GTK 3 lewat PyGObject (Python) | Xubuntu/XFCE berbasis GTK 3. Modul yang punya jendela (pomodoro, settings, exam-mode) memakai toolkit yang sama supaya tampilan seragam dan paket di ISO tidak dobel. Paket: `python3-gi`, `gir1.2-gtk-3.0`. |
+| Notifikasi dan bunyi | `notify-send` untuk teks, `canberra-gtk-play` untuk bunyi pendek | Rayyan: cek ketersediaan keduanya di VM Xubuntu. |
+| Lokasi Catatan Belajar | `~/.local/share/touchgrass/stats.json` | Format di atas. |
+| Folder status timer | `/run/touchgrass/` dibuat saat boot lewat `tmpfiles.d`, bisa ditulis user biasa | Lihat di bawah. |
+
+Folder `/run` berada di memori (tmpfs) dan kosong lagi setiap boot, jadi folder harus dibuat saat boot. Rayyan memasukkan file ini ke ISO:
+
+```
+# /usr/lib/tmpfiles.d/touchgrass.conf
+d /run/touchgrass 1777 root root -
+```
+
+Mode 1777: semua pengguna boleh menulis, tetapi hanya pemilik file yang boleh menghapusnya (laptop ini dipakai satu orang).
 
 Perubahan file ini harus lewat PR dan disetujui semua pemilik modul.
