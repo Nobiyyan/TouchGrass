@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=TouchGrass
+Description=Logo TouchGrass dengan rumput yang tumbuh selama booting
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/touchgrass
+ScriptFile=/usr/share/plymouth/themes/touchgrass/touchgrass.script

@@ -23,6 +23,10 @@ Blokir aktif hanya kalau state == "focus".
 
 `timer.break_screen`: tampilkan Layar Touch Grass (layar penuh) saat istirahat. Bawaan `true`; hanya `false` yang mematikan.
 
+`blocklist.apps` dan `exam.allow_apps`: nama program dari baris `Exec=` di file `.desktop`, tanpa folder dan argumen. Contoh: `Exec=/usr/bin/firefox %u` ditulis `firefox`. Panel Pengaturan mengisi keduanya dengan aturan ini.
+
+Config ditulis Panel Pengaturan secara atomik dan boleh berubah kapan saja, jadi modul lain perlu membacanya ulang secara berkala.
+
 ## Pemilik section
 | Section | Ditulis oleh | Dibaca oleh |
 |---|---|---|

@@ -1,2 +1,5 @@
 # Script shell harus LF supaya bisa dijalankan di Linux, walau di-clone di Windows
 *.sh text eol=lf
+settings/touchgrass-settings-save text eol=lf
+iso/plymouth/touchgrass/*.plymouth text eol=lf
+iso/plymouth/touchgrass/*.script text eol=lf

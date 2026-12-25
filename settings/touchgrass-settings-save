@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -I
+# Dipanggil GUI lewat pkexec (lihat id.touchgrass.settings.policy). Kode di
+# /opt/touchgrass milik root, jadi user biasa tidak bisa mengubah yang dijalankan di sini.
+import sys
+
+sys.path.insert(0, "/opt/touchgrass/settings")
+from tgsettings.save import main
+
+sys.exit(main())

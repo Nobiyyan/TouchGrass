@@ -27,9 +27,11 @@ echo "[2/6] Paket yang dibutuhkan modul"
 # python3-gi-cairo            : gambar rumput di Pomodoro (cairo untuk PyGObject)
 # libnotify-bin               : notify-send
 # gnome-session-canberra      : canberra-gtk-play (bunyi pergantian sesi)
+# pkexec                      : minta kata sandi saat menyimpan dari Pengaturan
 apt-get install -y \
     python3-gi gir1.2-gtk-3.0 python3-gi-cairo \
-    libnotify-bin gnome-session-canberra sound-theme-freedesktop
+    libnotify-bin gnome-session-canberra sound-theme-freedesktop \
+    pkexec
 
 echo "[3/6] Branding nama OS"
 # ID=ubuntu sengaja tidak diubah supaya apt dan installer tetap jalan.
@@ -132,7 +134,18 @@ if [ -f "$WEB_DIR/blocker.py" ]; then
     echo "  + web blocker (service pemblokir + halaman blokir)"
 fi
 
-echo "[6/6] Tampilan (wallpaper, tema hijau gelap, panel)"
+# Pengaturan: launcher di menu. Jendelanya jalan sebagai user biasa, sedangkan yang menulis
+# /etc/touchgrass/config.json adalah penyimpan root lewat pkexec (diatur file .policy).
+SETTINGS_DIR=/opt/touchgrass/settings
+if [ -f "$SETTINGS_DIR/tgsettings/save.py" ]; then
+    install -Dm755 "$SETTINGS_DIR/touchgrass-settings-save" /usr/local/sbin/touchgrass-settings-save
+    install -Dm644 "$SETTINGS_DIR/id.touchgrass.settings.policy" \
+        /usr/share/polkit-1/actions/id.touchgrass.settings.policy
+    install -Dm644 "$SETTINGS_DIR/touchgrass-settings.desktop" /usr/share/applications/touchgrass-settings.desktop
+    echo "  + pengaturan (launcher + penyimpan root)"
+fi
+
+echo "[6/6] Tampilan (wallpaper, tema hijau gelap, panel, layar booting)"
 # Palet TouchGrass: latar #0F2E22, aksen #8BD450 (sama dengan wallpaper dan aplikasi).
 
 # Tema GTK hijau gelap dari repo Ubuntu. Tidak fatal kalau gagal: dipakai tema yang ada.
@@ -243,6 +256,23 @@ NoDisplay=true
 OnlyShowIn=XFCE;
 EOF
 echo "  + tampilan TouchGrass (wallpaper, tema, panel)"
+
+# d) Layar booting (Plymouth): logo dan rumput yang tumbuh. Tema bawaan Xubuntu memakai modul
+#    yang sama (script.so). initrd sengaja TIDAK dibuat ulang di sini: initrd ISO live berisi
+#    casper, dan kalau rusak ISO tidak bisa boot. Jadi logo muncul saat ISO live dimatikan dan
+#    di sistem yang sudah terinstal (initrd-nya dibuat ulang oleh installer).
+PLY_SRC="$REPO/iso/plymouth/touchgrass"
+PLY_DIR=/usr/share/plymouth/themes/touchgrass
+if [ -f "$PLY_SRC/touchgrass.plymouth" ] && ls /usr/lib/*/plymouth/script.so >/dev/null 2>&1; then
+    rm -rf "$PLY_DIR"
+    install -Dm644 -t "$PLY_DIR" "$PLY_SRC"/*
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+        "$PLY_DIR/touchgrass.plymouth" 200
+    update-alternatives --set default.plymouth "$PLY_DIR/touchgrass.plymouth"
+    echo "  + layar booting TouchGrass"
+else
+    echo "  ! Plymouth atau modul script.so tidak ada, layar booting bawaan dipakai"
+fi
 
 apt-get clean
 echo "Selesai. Cek: grep PRETTY_NAME /usr/lib/os-release"
