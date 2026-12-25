@@ -191,7 +191,7 @@ def brand(source: Path, target: Path) -> None:
             local.chmod(0o444)
             maps += ["-map", local, path]
 
-        print(f"Menulis {target} (butuh 1-3 menit)...", flush=True)
+        print(f"Menulis {target}. Butuh beberapa menit, jangan ditutup...", flush=True)
         part = target.with_name(target.name + ".part")
         part.unlink(missing_ok=True)
         try:
