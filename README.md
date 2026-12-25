@@ -5,6 +5,8 @@ Pomodoro, pemblokir aplikasi dan situs, dan Zen Mode.
 
 > Based on Xubuntu. Proyek UAS Sistem Operasi.
 
+Perubahan tiap versi ISO: [CHANGELOG.md](CHANGELOG.md)
+
 ## Tim dan modul
 | Anggota | Peran | Folder |
 |---|---|---|
