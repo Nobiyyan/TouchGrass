@@ -65,6 +65,14 @@ for mod in pomodoro app-blocker web-blocker settings exam-mode; do
     fi
 done
 
+# Pomodoro: muncul di menu aplikasi dan menyala otomatis saat login.
+POMO_DESKTOP=/opt/touchgrass/pomodoro/touchgrass-pomodoro.desktop
+if [ -f "$POMO_DESKTOP" ]; then
+    install -Dm644 "$POMO_DESKTOP" /usr/share/applications/touchgrass-pomodoro.desktop
+    install -Dm644 "$POMO_DESKTOP" /etc/xdg/autostart/touchgrass-pomodoro.desktop
+    echo "  + launcher pomodoro (menu + autostart)"
+fi
+
 echo "[6/6] Aset tampilan"
 # TODO: wallpaper dan config default ke /etc/skel (menunggu desain dari Azzuri).
 
