@@ -25,13 +25,36 @@ log = logging.getLogger(__name__)
 
 APP_ID = "org.touchgrass.Pomodoro"
 
+# Palet TouchGrass (sama dengan wallpaper): hijau hutan gelap + aksen lime.
 CSS = b"""
-.tg-root { padding: 14px; border: 1px solid alpha(@theme_fg_color, 0.25); }
-.tg-time { font-size: 36px; font-weight: bold; font-feature-settings: "tnum"; margin: 10px 0 12px 0; }
-.tg-dim  { font-size: 12px; opacity: 0.7; }
-.tg-val  { font-weight: bold; }
-.tg-link { padding: 0; margin-top: 10px; font-size: 12px; opacity: 0.8;
+@define-color tg_bg      #0F2E22;
+@define-color tg_card    #163D2C;
+@define-color tg_line    #2A5A43;
+@define-color tg_accent  #8BD450;
+@define-color tg_text    #FFFFFF;
+@define-color tg_muted   #C9D8CF;
+
+window, .tg-root { background-color: @tg_bg; color: @tg_text; }
+.tg-root { padding: 16px 18px; border: 1px solid @tg_line; border-radius: 14px; }
+label { color: @tg_text; }
+.tg-time { font-size: 44px; font-weight: 800; font-feature-settings: "tnum"; margin: 8px 0 14px 0;
+           color: @tg_text; }
+.tg-dim  { font-size: 12px; color: @tg_muted; }
+.tg-val  { font-weight: bold; color: @tg_accent; }
+
+button { background-image: none; background-color: @tg_card; color: @tg_text;
+         border: 1px solid @tg_line; border-radius: 10px; padding: 7px 12px;
+         box-shadow: none; text-shadow: none; }
+button:hover { background-color: shade(@tg_card, 1.25); }
+button:active { background-color: shade(@tg_card, 0.85); }
+button.suggested-action { background-color: @tg_accent; border-color: @tg_accent; font-weight: bold; }
+button.suggested-action label { color: @tg_bg; }
+button.suggested-action:hover { background-color: shade(@tg_accent, 1.08); }
+
+.tg-link { padding: 0; margin-top: 12px; font-size: 12px;
            border: none; background: none; box-shadow: none; }
+.tg-link label { color: @tg_accent; }
+.tg-link:hover label { text-decoration-line: underline; }
 """
 
 
@@ -238,7 +261,11 @@ class App(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        try:
+            provider.load_from_data(CSS)
+        except GLib.Error:
+            log.exception("Tema TouchGrass gagal dimuat, pakai tampilan bawaan")
+            return
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )

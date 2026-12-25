@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from .config import TimerConfig
 from .engine import Snapshot, label
 
+# Warna titik status, serasi dengan palet TouchGrass di gui.py.
 COLORS = {
-    "idle": "#9a9996",
-    "focus": "#3584e4",
-    "paused": "#e5a50a",
-    "break": "#2ec27e",
+    "idle": "#C9D8CF",
+    "focus": "#8BD450",
+    "paused": "#F2C14E",
+    "break": "#5CC8E0",
 }
 
 

@@ -131,58 +131,117 @@ if [ -f "$WEB_DIR/blocker.py" ]; then
     echo "  + web blocker (service pemblokir + halaman blokir)"
 fi
 
-echo "[6/6] Aset tampilan"
-WALL_SRC="$REPO/iso/assets/touchgrass-wallpaper.png"
-WALL=/usr/share/backgrounds/touchgrass/touchgrass-wallpaper.png
-if [ -f "$WALL_SRC" ]; then
-    install -Dm644 "$WALL_SRC" "$WALL"
+echo "[6/6] Tampilan (wallpaper, tema hijau gelap, panel)"
+# Palet TouchGrass: latar #0F2E22, aksen #8BD450 (sama dengan wallpaper dan aplikasi).
 
-    # a) Config default XFCE untuk user baru (lokasi persisnya beda tiap rilis, jadi dicari).
-    for xml in $(grep -rlE 'name="(last-image|image-path)"' /etc/xdg --include=xfce4-desktop.xml 2>/dev/null); do
-        sed -i -E "s#(name=\"(last-image|image-path)\" type=\"string\" value=\")[^\"]*#\1${WALL}#g" "$xml"
-        echo "  + wallpaper default di $xml"
+# Tema GTK hijau gelap dari repo Ubuntu. Tidak fatal kalau gagal: dipakai tema yang ada.
+apt-get install -y yaru-theme-gtk || echo "  ! yaru-theme-gtk gagal dipasang, pakai tema yang tersedia"
+
+# pick_dir <folder induk> <subfolder wajib> <kandidat...>: kandidat pertama yang terpasang.
+pick_dir() {
+    base=$1; need=$2; shift 2
+    for t in "$@"; do
+        if [ -d "$base/$t/$need" ]; then echo "$t"; return 0; fi
     done
+    return 0
+}
+GTK_THEME=$(pick_dir /usr/share/themes gtk-3.0 Yaru-olive-dark Yaru-viridian-dark Yaru-sage-dark Yaru-dark Greybird-dark)
+WM_THEME=$(pick_dir /usr/share/themes xfwm4 Greybird-dark Greybird)
+ICON_THEME=$(pick_dir /usr/share/icons . elementary-xfce-dark elementary-xfce)
+echo "  tema GTK: ${GTK_THEME:-(bawaan)}, jendela: ${WM_THEME:-(bawaan)}, ikon: ${ICON_THEME:-(bawaan)}"
 
-    # b) File wallpaper bawaan Xubuntu diarahkan ke wallpaper TouchGrass.
+WALL_SRC="$REPO/iso/assets/touchgrass-wallpaper.png"
+WALL=""
+if [ -f "$WALL_SRC" ]; then
+    WALL=/usr/share/backgrounds/touchgrass/touchgrass-wallpaper.png
+    install -Dm644 "$WALL_SRC" "$WALL"
+    # File wallpaper bawaan Xubuntu diarahkan ke wallpaper TouchGrass.
     XUBUNTU_WALL=/usr/share/xfce4/backdrops/xubuntu-wallpaper.png
     if [ -e "$XUBUNTU_WALL" ] || [ -L "$XUBUNTU_WALL" ]; then
         ln -sf "$WALL" "$XUBUNTU_WALL"
         echo "  + $XUBUNTU_WALL -> $WALL"
     fi
-
-    # c) Latar layar login (lightdm-gtk-greeter); file belakangan menimpa yang sebelumnya.
-    install -d /usr/share/lightdm/lightdm-gtk-greeter.conf.d
-    printf '[greeter]\nbackground=%s\n' "$WALL" > /usr/share/lightdm/lightdm-gtk-greeter.conf.d/99_touchgrass.conf
-
-    # d) Cadangan: saat login pertama, pasang wallpaper di semua monitor yang sudah dibuat
-    #    xfdesktop (nama monitor beda tiap laptop/VM). Hanya sekali, supaya pilihan
-    #    wallpaper pengguna sendiri tidak ditimpa.
-    cat > /usr/local/bin/touchgrass-set-wallpaper <<EOF
-#!/bin/sh
-MARK="\$HOME/.config/touchgrass/wallpaper-set"
-[ -f "\$MARK" ] && exit 0
-sleep 5
-n=0
-for p in \$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/(last-image|image-path)\$'); do
-    xfconf-query -c xfce4-desktop -p "\$p" -s "$WALL" && n=\$((n + 1))
-done
-if [ "\$n" -gt 0 ]; then
-    mkdir -p "\$(dirname "\$MARK")" && touch "\$MARK"
-fi
-EOF
-    chmod 755 /usr/local/bin/touchgrass-set-wallpaper
-    cat > /etc/xdg/autostart/touchgrass-wallpaper.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=TouchGrass Wallpaper
-Exec=/usr/local/bin/touchgrass-set-wallpaper
-NoDisplay=true
-OnlyShowIn=XFCE;
-EOF
-    echo "  + wallpaper TouchGrass ($WALL)"
 else
     echo "  - wallpaper belum ada di iso/assets, dilewati"
 fi
+
+# a) Config default XFCE untuk user baru. Lokasi persisnya beda tiap rilis, jadi dicari.
+#    set_xfconf_default <nama file xml> <nama property> <nilai>
+set_xfconf_default() {
+    [ -n "$3" ] || return 0
+    for xml in $(grep -rlE "name=\"$2\"" /etc/xdg --include="$1" 2>/dev/null); do
+        sed -i -E "s#(name=\"$2\" type=\"string\" value=\")[^\"]*#\1$3#g" "$xml"
+        echo "  + $2=$3 di $xml"
+    done
+    return 0
+}
+set_xfconf_default xfce4-desktop.xml last-image "$WALL"
+set_xfconf_default xfce4-desktop.xml image-path "$WALL"
+set_xfconf_default xsettings.xml ThemeName "$GTK_THEME"
+set_xfconf_default xsettings.xml IconThemeName "$ICON_THEME"
+set_xfconf_default xfwm4.xml theme "$WM_THEME"
+
+# b) Layar login (lightdm-gtk-greeter); file belakangan menimpa yang sebelumnya.
+install -d /usr/share/lightdm/lightdm-gtk-greeter.conf.d
+{
+    echo "[greeter]"
+    [ -z "$WALL" ] || echo "background=$WALL"
+    [ -z "$GTK_THEME" ] || echo "theme-name=$GTK_THEME"
+    [ -z "$ICON_THEME" ] || echo "icon-theme-name=$ICON_THEME"
+} > /usr/share/lightdm/lightdm-gtk-greeter.conf.d/99_touchgrass.conf
+
+# c) Login pertama: pasang wallpaper di semua monitor (nama monitor beda tiap laptop/VM),
+#    tema, dan panel hijau gelap. Hanya sekali, supaya pilihan pengguna tidak ditimpa.
+cat > /etc/touchgrass/look.conf <<EOF
+WALL="$WALL"
+GTK_THEME="$GTK_THEME"
+WM_THEME="$WM_THEME"
+ICON_THEME="$ICON_THEME"
+PANEL_RGBA="0.059 0.180 0.133 0.92"
+EOF
+rm -f /usr/local/bin/touchgrass-set-wallpaper /etc/xdg/autostart/touchgrass-wallpaper.desktop
+cat > /usr/local/bin/touchgrass-first-login <<'EOF'
+#!/bin/sh
+# TouchGrass OS: tampilan default saat login pertama (lihat iso/build.sh langkah 6).
+. /etc/touchgrass/look.conf
+MARK="$HOME/.config/touchgrass/look-applied"
+[ -f "$MARK" ] && exit 0
+sleep 5
+q() { LC_ALL=C xfconf-query "$@" 2>/dev/null; }
+
+[ -z "$GTK_THEME" ]  || q -c xsettings -p /Net/ThemeName -n -t string -s "$GTK_THEME"
+[ -z "$ICON_THEME" ] || q -c xsettings -p /Net/IconThemeName -n -t string -s "$ICON_THEME"
+[ -z "$WM_THEME" ]   || q -c xfwm4 -p /general/theme -n -t string -s "$WM_THEME"
+
+# Panel: latar warna solid hijau gelap semi-transparan.
+set -- $PANEL_RGBA
+for panel in $(q -c xfce4-panel -l | grep -oE '^/panels/panel-[0-9]+' | sort -u); do
+    q -c xfce4-panel -p "$panel/background-style" -n -t uint -s 1
+    q -c xfce4-panel -p "$panel/background-rgba" -n \
+        -t double -t double -t double -t double -s "$1" -s "$2" -s "$3" -s "$4"
+done
+
+n=0
+if [ -n "$WALL" ]; then
+    for p in $(q -c xfce4-desktop -l | grep -E '/(last-image|image-path)$'); do
+        q -c xfce4-desktop -p "$p" -s "$WALL" && n=$((n + 1))
+    done
+fi
+# Selesai kalau wallpaper sudah terpasang (xfdesktop kadang belum siap: coba lagi login berikutnya).
+if [ "$n" -gt 0 ] || [ -z "$WALL" ]; then
+    mkdir -p "$(dirname "$MARK")" && touch "$MARK"
+fi
+EOF
+chmod 755 /usr/local/bin/touchgrass-first-login
+cat > /etc/xdg/autostart/touchgrass-first-login.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=TouchGrass Tampilan
+Exec=/usr/local/bin/touchgrass-first-login
+NoDisplay=true
+OnlyShowIn=XFCE;
+EOF
+echo "  + tampilan TouchGrass (wallpaper, tema, panel)"
 
 apt-get clean
 echo "Selesai. Cek: grep PRETTY_NAME /usr/lib/os-release"

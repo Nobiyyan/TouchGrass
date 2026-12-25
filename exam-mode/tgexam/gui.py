@@ -2,11 +2,56 @@
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
 
 from . import config
 from .storage import ExamError
 from .security import valid_hash
+
+
+# Palet TouchGrass (sama dengan wallpaper dan Pomodoro): hijau hutan gelap + aksen lime.
+CSS = b"""
+@define-color tg_bg      #0F2E22;
+@define-color tg_card    #163D2C;
+@define-color tg_line    #2A5A43;
+@define-color tg_accent  #8BD450;
+@define-color tg_danger  #E0705A;
+@define-color tg_text    #FFFFFF;
+@define-color tg_muted   #C9D8CF;
+
+window { background-color: @tg_bg; color: @tg_text; }
+label { color: @tg_text; }
+.title { font-size: 24px; font-weight: 800; color: @tg_accent; }
+scrolledwindow, scrolledwindow viewport { background-color: @tg_card; border-radius: 10px; }
+scrolledwindow label { color: @tg_muted; padding: 10px 12px; }
+entry { background-color: @tg_card; color: @tg_text; border: 1px solid @tg_line;
+        border-radius: 8px; padding: 6px 10px; caret-color: @tg_accent; }
+entry:focus { border-color: @tg_accent; }
+
+button { background-image: none; background-color: @tg_card; color: @tg_text;
+         border: 1px solid @tg_line; border-radius: 10px; padding: 9px 14px;
+         box-shadow: none; text-shadow: none; }
+button:hover { background-color: shade(@tg_card, 1.25); }
+button:disabled { opacity: 0.45; }
+button.suggested-action { background-color: @tg_accent; border-color: @tg_accent; font-weight: bold; }
+button.suggested-action label { color: @tg_bg; }
+button.suggested-action:hover { background-color: shade(@tg_accent, 1.08); }
+button.destructive-action { background-color: transparent; border-color: @tg_danger; }
+button.destructive-action label { color: @tg_danger; }
+button.destructive-action:hover { background-color: alpha(@tg_danger, 0.15); }
+"""
+
+
+def _load_css():
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_data(CSS)
+    except GLib.Error:
+        return  # tema gagal dimuat: tetap jalan dengan tampilan bawaan
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
 
 
 class ExamWindow(Gtk.Window):
@@ -140,6 +185,7 @@ def run(engine) -> int:
     initialized, _ = Gtk.init_check()
     if not initialized:
         raise ExamError("Sesi desktop GTK tidak tersedia. Gunakan CLI untuk pengembangan.")
+    _load_css()
     window = ExamWindow(engine)
     window.show_all()
     Gtk.main()
