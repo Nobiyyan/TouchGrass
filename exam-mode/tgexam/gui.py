@@ -90,8 +90,8 @@ class ExamWindow(Gtk.Window):
             minutes, seconds = divmod(rest, 60)
             self.countdown.set_markup(f'<span font_desc="Sans Bold 36">{hours:02d}:{minutes:02d}:{seconds:02d}</span>')
             message = (
-                "Override darurat aktif — menunggu pemblokir menerapkan kebijakan."
-                if override else "Ujian aktif — pembatasan bergantung pada integrasi pemblokir."
+                "Override darurat aktif — semua pembatasan ujian dilepas."
+                if override else "Ujian aktif — hanya aplikasi dan situs yang diizinkan yang bisa dibuka."
                 if active else "Ujian selesai (waktu habis)." if state["end_reason"] == "expired"
                 else "Mode Ujian tidak aktif."
             )

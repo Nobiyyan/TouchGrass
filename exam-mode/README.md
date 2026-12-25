@@ -8,10 +8,20 @@ pola package/CLI yang seragam dengan modul Pomodoro di branch fursan.
 
 > **Status integrasi:** controller, countdown, penyimpanan persisten, kode
 > pengawas/darurat, konfigurasi, dan antarmuka keputusan allowlist tersedia.
-> Belum ada pemblokiran terhadap proses atau jaringan nyata: Application
-> Blocker dan Website Blocker perlu memakai antarmuka kebijakan ini, serta
-> aturan sistem/otorisasi perlu disetujui tim. Jangan pakai sebagai penguncian
-> ujian produksi sebelum integrasi dan QA di VM selesai.
+> Pemblokiran saat ujian dijalankan `tgexam/enforce.py` (service root
+> `touchgrass-exam-enforcer`): situs di luar `exam.allow_sites` diblokir lewat
+> kebijakan Firefox `WebsiteFilter`, aplikasi menu di luar `exam.allow_apps`
+> ditutup. Firefox yang terbuka ditutup sekali saat ujian mulai supaya kebijakan
+> berlaku; setelah ujian selesai, buka ulang Firefox untuk melepas blokir situs.
+
+## Di ISO TouchGrass
+
+- Buka **TouchGrass Mode Ujian** dari menu aplikasi.
+- Kode demo (diset `iso/build.sh`): pengawas `pengawas123`, darurat `darurat123`.
+  Ganti saat build dengan env `EXAM_SUPERVISOR_CODE` dan `EXAM_EMERGENCY_CODE`.
+- Bawaan: durasi 60 menit, aplikasi `firefox`, `mousepad`, `libreoffice`, `atril`,
+  situs `upi.edu` dan `wikipedia.org` (termasuk subdomain).
+- Cek service: `systemctl status touchgrass-exam-enforcer`.
 
 ## Struktur
 

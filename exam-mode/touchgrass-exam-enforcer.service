@@ -1,0 +1,15 @@
+[Unit]
+Description=TouchGrass OS - penegak Mode Ujian
+After=local-fs.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/touchgrass/exam-mode
+ExecStart=/usr/bin/python3 -m tgexam.enforce
+# Kalau service berhenti, jangan tinggalkan Firefox terkunci.
+ExecStopPost=/usr/bin/python3 -m tgexam.enforce --cleanup
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

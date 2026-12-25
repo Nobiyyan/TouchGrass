@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TouchGrass Mode Ujian
+Comment=Kunci laptop ke aplikasi dan situs yang diizinkan selama ujian
+Exec=python3 -m tgexam
+Path=/opt/touchgrass/exam-mode
+Icon=security-high
+Terminal=false
+Categories=Education;Utility;
