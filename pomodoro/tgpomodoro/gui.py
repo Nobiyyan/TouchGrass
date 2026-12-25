@@ -181,7 +181,7 @@ class TimerWindow(Gtk.ApplicationWindow):
     def _on_main(self, _btn):
         state = self.engine.snapshot.state
         if state == "idle":
-            self._manual_start = True  # ditekan pengguna, tidak perlu bunyi/notifikasi
+            self._manual_start = True  # ditekan pengguna: cukup bunyi, tanpa notifikasi tulisan
             try:
                 self.engine.start()
             finally:
@@ -239,10 +239,11 @@ class TimerWindow(Gtk.ApplicationWindow):
         elif ev.name in ("focus_started", "stopped"):
             self._close_break_screen()
         text = NOTIFICATION_TEXT.get(ev.name)
-        if text and not (self._manual_start and ev.name == "focus_started"):
-            notify.notify(text)
-            if not notify.play_sound():
+        if text:
+            if not notify.play_sound(ev.name):
                 Gdk.beep()
+            if not self._manual_start:
+                notify.notify(text)
 
     # ---------- Layar Touch Grass ----------
     def _open_break_screen(self, long_break: bool):

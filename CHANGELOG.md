@@ -7,6 +7,8 @@ ISO ditulis di versi berikutnya dengan tanda "belum dirilis".
 
 ### Baru
 - **App Blocker** (Gio): aplikasi yang dicentang di Pengaturan ditutup selama sesi fokus, disertai pemberitahuan.
+- **Bunyi tanda sesi** di Pomodoro: mulai fokus, istirahat, dan istirahat panjang punya nada sendiri, jadi
+  bisa dibedakan tanpa melihat layar.
 
 ### Berubah
 - **Mode Ujian menjadi Zen Mode**, untuk dipakai sendiri. Mulai cukup pilih durasi, tanpa kode pengawas
@@ -33,7 +35,7 @@ Versi pertama yang berisi aplikasi TouchGrass. Dibuat dari commit `1908f84`.
 
 ### Masalah yang diketahui
 - Kursor tidak terlihat di VirtualBox selama mouse ditangkap VM (tombol "Capture"). Diperbaiki di versi 1.2.
-- Bunyi pergantian sesi Pomodoro tidak terdengar.
+- Bunyi pergantian sesi Pomodoro tidak terdengar. Diperbaiki di versi 1.2.
 - Daftar aplikasi diblokir sudah bisa disimpan, tetapi belum berpengaruh karena App Blocker belum ada.
 - Setelah Mode Ujian selesai, Firefox perlu dibuka ulang supaya semua situs bisa dibuka lagi.
 - Baru diuji dalam mode live di VirtualBox. Instalasi ke disk belum diuji.

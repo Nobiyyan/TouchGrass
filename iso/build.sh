@@ -28,7 +28,7 @@ echo "[2/6] Paket yang dibutuhkan modul"
 # python3-gi + gir1.2-gtk-3.0 : GUI GTK 3 (pomodoro, settings, exam-mode)
 # python3-gi-cairo            : gambar rumput di Pomodoro (cairo untuk PyGObject)
 # libnotify-bin               : notify-send
-# gnome-session-canberra      : canberra-gtk-play (bunyi pergantian sesi)
+# gnome-session-canberra      : canberra-gtk-play (cadangan kalau pw-play tidak bisa memutar bunyi sesi)
 # pkexec                      : minta kata sandi saat menyimpan dari Pengaturan
 # python3-psutil              : app-blocker memantau dan menutup proses
 apt-get install -y \

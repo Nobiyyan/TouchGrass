@@ -17,9 +17,11 @@ pomodoro/
 │   ├── paths.py       # lokasi file + env var override
 │   ├── view_model.py  # isi tampilan dari status timer (tanpa GTK)
 │   ├── gui.py         # tampilan GTK 3
-│   ├── notify.py      # notifikasi (notify-send) dan bunyi (canberra-gtk-play)
+│   ├── notify.py      # notifikasi (notify-send) dan bunyi tanda sesi (pw-play)
+│   ├── sounds/        # focus.wav, break.wav, long_break.wav
 │   └── cli.py         # runner teks untuk uji tanpa GUI
 ├── run_gui.py                    # pintu masuk tampilan
+├── make_sounds.py                # pembuat file di tgpomodoro/sounds (jalankan kalau mau ubah nada)
 ├── touchgrass-pomodoro.desktop   # peluncur menu + autostart
 └── tests/                        # unit test (unittest)
 ```
@@ -58,7 +60,8 @@ Perintah mode teks (ketik lalu Enter): `s` mulai, `p` jeda/lanjut, `x` berhenti,
 
 - Python 3.9+ (hanya library standar).
 - Tampilan: GTK 3 lewat PyGObject, paket `python3-gi` dan `gir1.2-gtk-3.0`.
-- Notifikasi dan bunyi: `notify-send` (`libnotify-bin`) dan `canberra-gtk-play` (`gnome-session-canberra`). Kalau tidak ada, diam saja (tidak error).
+- Notifikasi: `notify-send` (`libnotify-bin`). Bunyi: `pw-play` (`pipewire-bin`, bawaan Xubuntu), dengan cadangan `paplay`, `aplay`, lalu `canberra-gtk-play`. Kalau tidak ada, diam saja (tidak error).
+- Bunyi fokus terdengar tiap sesi fokus mulai (termasuk saat tombol Mulai ditekan). Bunyi istirahat dan istirahat panjang berbeda, supaya bisa dibedakan tanpa melihat layar.
 
 ## Contoh konfigurasi
 
