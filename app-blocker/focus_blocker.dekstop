@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Focus Blocker
+Exec=python3 /opt/focus-blocker/focus_blocker.py
+Icon=appointment-soon
+Terminal=false
+Categories=Utility;
