@@ -199,7 +199,8 @@ install -d /usr/share/lightdm/lightdm-gtk-greeter.conf.d
 } > /usr/share/lightdm/lightdm-gtk-greeter.conf.d/99_touchgrass.conf
 
 # c) Login pertama: pasang wallpaper di semua monitor (nama monitor beda tiap laptop/VM),
-#    tema, dan panel hijau gelap. Hanya sekali, supaya pilihan pengguna tidak ditimpa.
+#    tema, panel hijau gelap, dan ikon aplikasi di desktop. Hanya sekali, supaya pilihan pengguna
+#    tidak ditimpa.
 cat > /etc/touchgrass/look.conf <<EOF
 WALL="$WALL"
 GTK_THEME="$GTK_THEME"
@@ -214,8 +215,13 @@ cat > /usr/local/bin/touchgrass-first-login <<'EOF'
 . /etc/touchgrass/look.conf
 MARK="$HOME/.config/touchgrass/look-applied"
 [ -f "$MARK" ] && exit 0
-sleep 5
 q() { LC_ALL=C xfconf-query "$@" 2>/dev/null; }
+sleep 5
+# Laptop atau VM lambat: tunggu sampai panel ada (paling lama 30 detik lagi).
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    q -c xfce4-panel -l | grep -q '^/panels/panel-' && break
+    sleep 2
+done
 
 [ -z "$GTK_THEME" ]  || q -c xsettings -p /Net/ThemeName -n -t string -s "$GTK_THEME"
 [ -z "$ICON_THEME" ] || q -c xsettings -p /Net/IconThemeName -n -t string -s "$ICON_THEME"
@@ -229,16 +235,22 @@ for panel in $(q -c xfce4-panel -l | grep -oE '^/panels/panel-[0-9]+' | sort -u)
         -t double -t double -t double -t double -s "$1" -s "$2" -s "$3" -s "$4"
 done
 
-n=0
+# Ikon aplikasi di desktop. Checksum ini menandai launcher sebagai tepercaya; tanpa itu XFCE
+# bertanya dulu saat dibuka.
+desk="$(xdg-user-dir DESKTOP)"
+mkdir -p "$desk"
+for app in touchgrass-pomodoro touchgrass-exam touchgrass-settings; do
+    icon="$desk/$app.desktop"
+    cp "/usr/share/applications/$app.desktop" "$icon" && chmod 755 "$icon" &&
+        gio set -t string "$icon" metadata::xfce-exe-checksum "$(sha256sum "$icon" | cut -d' ' -f1)"
+done
+
 if [ -n "$WALL" ]; then
     for p in $(q -c xfce4-desktop -l | grep -E '/(last-image|image-path)$'); do
-        q -c xfce4-desktop -p "$p" -s "$WALL" && n=$((n + 1))
+        q -c xfce4-desktop -p "$p" -s "$WALL"
     done
 fi
-# Selesai kalau wallpaper sudah terpasang (xfdesktop kadang belum siap: coba lagi login berikutnya).
-if [ "$n" -gt 0 ] || [ -z "$WALL" ]; then
-    mkdir -p "$(dirname "$MARK")" && touch "$MARK"
-fi
+mkdir -p "$(dirname "$MARK")" && touch "$MARK"
 EOF
 chmod 755 /usr/local/bin/touchgrass-first-login
 cat > /etc/xdg/autostart/touchgrass-first-login.desktop <<'EOF'
@@ -249,7 +261,7 @@ Exec=/usr/local/bin/touchgrass-first-login
 NoDisplay=true
 OnlyShowIn=XFCE;
 EOF
-echo "  + tampilan TouchGrass (wallpaper, tema, panel)"
+echo "  + tampilan TouchGrass (wallpaper, tema, panel, ikon desktop)"
 
 # d) Layar booting (Plymouth): logo dan rumput yang tumbuh. Tema bawaan Xubuntu memakai modul
 #    yang sama (script.so). initrd sengaja TIDAK dibuat ulang di sini: initrd ISO live berisi

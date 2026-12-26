@@ -9,6 +9,7 @@ ISO ditulis di versi berikutnya dengan tanda "belum dirilis".
 - **App Blocker** (Gio): aplikasi yang dicentang di Pengaturan ditutup selama sesi fokus, disertai pemberitahuan.
 - **Bunyi tanda sesi** di Pomodoro: mulai fokus, istirahat, dan istirahat panjang punya nada sendiri, jadi
   bisa dibedakan tanpa melihat layar.
+- **Ikon di desktop** untuk TouchGrass Timer, Zen Mode, dan Pengaturan TouchGrass.
 
 ### Berubah
 - **Mode Ujian menjadi Zen Mode**, untuk dipakai sendiri. Mulai cukup pilih durasi, tanpa kode pengawas
@@ -19,6 +20,7 @@ ISO ditulis di versi berikutnya dengan tanda "belum dirilis".
 ### Diperbaiki
 - Kursor tidak lagi hilang di VirtualBox saat mouse ditangkap VM (tombol "Capture"), baik dengan Graphics
   Controller VMSVGA maupun VBoxSVGA.
+- Tema dan warna panel yang diganti pengguna tidak lagi kembali ke bawaan setiap login.
 
 ## 1.1 (26 Desember 2026)
 

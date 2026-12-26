@@ -50,6 +50,7 @@ button.destructive-action label { color: @tg_danger; }
 button.destructive-action:hover { background-color: alpha(@tg_danger, 0.15); }
 """
 
+APP_ID = "org.touchgrass.ZenMode"
 REOPEN_FIREFOX = "Buka ulang Firefox supaya semua situs bisa dibuka lagi."
 
 
@@ -121,8 +122,8 @@ class ZenWindow(Gtk.Window):
         box.show_all()
         self.add(box)
         self.set_default_size(480, 480)
+        self.set_position(Gtk.WindowPosition.CENTER)  # jangan menutupi ikon di desktop
         self.set_border_width(20)
-        self.connect("destroy", Gtk.main_quit)
         self.refresh()
         GLib.timeout_add_seconds(1, self.refresh)
 
@@ -212,11 +213,22 @@ class ZenWindow(Gtk.Window):
         self.refresh()
 
 
+class ZenApp(Gtk.Application):
+    def __init__(self, engine):
+        super().__init__(application_id=APP_ID)  # buka kedua kali hanya memunculkan jendela yang pertama
+        self.engine = engine
+        self._win = None
+
+    def do_activate(self):
+        if self._win is None:
+            _load_css()
+            self._win = ZenWindow(self.engine)
+            self.add_window(self._win)
+        self._win.present()
+
+
 def run(engine) -> int:
     initialized, _ = Gtk.init_check()
     if not initialized:
         raise ExamError("Sesi desktop GTK tidak tersedia. Gunakan CLI untuk pengembangan.")
-    _load_css()
-    ZenWindow(engine).show()
-    Gtk.main()
-    return 0
+    return ZenApp(engine).run(None)
