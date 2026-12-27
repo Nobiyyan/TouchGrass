@@ -11,7 +11,7 @@ Keputusan tim ada di `docs/kontrak.md`.
 pomodoro/
 ├── tgpomodoro/
 │   ├── engine.py      # mesin siklus (start/pause/resume/stop/tick) + event
-│   ├── config.py      # baca section "timer" dari config.json
+│   ├── config.py      # baca section "timer" dari config.json (durasi, putaran, break_screen)
 │   ├── state_file.py  # tulis state.json untuk app-blocker & web-blocker
 │   ├── stats.py       # Catatan Belajar (hari ini / minggu ini)
 │   ├── paths.py       # lokasi file + env var override
@@ -19,6 +19,9 @@ pomodoro/
 │   ├── gui.py         # tampilan GTK 3
 │   ├── notify.py      # notifikasi (notify-send) dan bunyi tanda sesi (pw-play)
 │   ├── sounds/        # focus.wav, break.wav, long_break.wav
+│   ├── break_screen.py # Layar Touch Grass (layar penuh saat istirahat)
+│   ├── grass.py       # gambar rumput (GTK + cairo)
+│   ├── grass_model.py # logika tinggi rumput (tanpa GTK)
 │   └── cli.py         # runner teks untuk uji tanpa GUI
 ├── run_gui.py                    # pintu masuk tampilan
 ├── make_sounds.py                # pembuat file di tgpomodoro/sounds (jalankan kalau mau ubah nada)
@@ -30,12 +33,7 @@ pomodoro/
 
 Bagian logika tidak butuh paket tambahan (Python 3.9+). Tampilan butuh paket GTK 3 yang sudah dipasang `iso/build.sh`.
 
-Saat build ISO, `build.sh` menyalin folder ini ke `/opt/touchgrass/pomodoro`. Agar timer muncul di menu dan menyala otomatis saat laptop dinyalakan, tambahkan dua baris ini di `iso/build.sh` (langkah 5, setelah loop modul):
-
-```bash
-install -Dm644 /opt/touchgrass/pomodoro/touchgrass-pomodoro.desktop /usr/share/applications/touchgrass-pomodoro.desktop
-install -Dm644 /opt/touchgrass/pomodoro/touchgrass-pomodoro.desktop /etc/xdg/autostart/touchgrass-pomodoro.desktop
-```
+Saat build ISO, `iso/build.sh` menyalin folder ini ke `/opt/touchgrass/pomodoro` dan memasang `touchgrass-pomodoro.desktop` ke menu aplikasi dan autostart, jadi timer menyala otomatis saat login.
 
 ## Cara menjalankan
 
@@ -59,7 +57,7 @@ Perintah mode teks (ketik lalu Enter): `s` mulai, `p` jeda/lanjut, `x` berhenti,
 ## Dependensi
 
 - Python 3.9+ (hanya library standar).
-- Tampilan: GTK 3 lewat PyGObject, paket `python3-gi` dan `gir1.2-gtk-3.0`.
+- Tampilan: GTK 3 lewat PyGObject, paket `python3-gi`, `gir1.2-gtk-3.0`, dan `python3-gi-cairo` (gambar rumput).
 - Notifikasi: `notify-send` (`libnotify-bin`). Bunyi: `pw-play` (`pipewire-bin`, bawaan Xubuntu), dengan cadangan `paplay`, `aplay`, lalu `canberra-gtk-play`. Kalau tidak ada, diam saja (tidak error).
 - Bunyi fokus terdengar tiap sesi fokus mulai (termasuk saat tombol Mulai ditekan). Bunyi istirahat dan istirahat panjang berbeda, supaya bisa dibedakan tanpa melihat layar.
 
@@ -93,11 +91,14 @@ python3 -m unittest -v
 
 ## Status dan bug yang belum selesai
 
-Selesai: siklus fokus/istirahat/istirahat panjang, jeda/lanjut/berhenti, penulisan `state.json`, baca config, Catatan Belajar (logika dan tampilan), tampilan GTK 3, notifikasi dan bunyi, file peluncur, unit test.
+Selesai: siklus fokus/istirahat/istirahat panjang, jeda/lanjut/berhenti, penulisan `state.json`, baca config, Catatan Belajar (logika dan tampilan), tampilan GTK 3, notifikasi dan bunyi tanda sesi, Layar Touch Grass dan rumput yang tumbuh, file peluncur (menu + autostart), unit test.
 
-Diuji di layar virtual (Ubuntu + GTK 3). Belum diuji di Xubuntu/XFCE asli, jadi tampilan bisa sedikit beda (tema, huruf), dan bunyi/notifikasi belum pernah terdengar/terlihat langsung.
+Integrasi (sesuai `docs/kontrak.md`):
+- Panel Pengaturan (Azzuri) menulis section `timer` di `config.json`; timer membacanya ulang tiap pergantian sesi.
+- App Blocker (Gio) dan Web Blocker (Nawab) membaca `state.json`: memblokir hanya saat `state == "focus"` dan `updated_at` tidak lebih tua dari 15 detik.
+- `iso/build.sh` memasang timer ke `/opt/touchgrass/pomodoro` beserta peluncur dan autostart.
 
-Belum:
-- Integrasi dengan Panel Pengaturan (Azzuri) dan uji dengan pemblokir (Gio, Nawab).
-- Pembaruan `docs/kontrak.md` (lokasi Catatan Belajar, aturan baca status, keputusan toolkit) menunggu PR disetujui semua pemilik modul.
-- Rayyan: tambah dua baris `install` di atas ke `iso/build.sh`, lalu uji di VM Xubuntu (tampilan, bunyi, notifikasi, menyala otomatis).
+Pengujian: semua unit test lolos (`python3 -m unittest`). Pengujian ISO mengikuti `CHANGELOG.md`: ISO 1.1 diuji di VirtualBox (mode live), instalasi ke disk belum diuji. Bunyi pergantian sesi tidak terdengar di 1.1 dan diperbaiki di 1.2 (belum dirilis).
+
+Bug yang diketahui:
+- Hanya saat uji di Windows: menimpa `state.json` yang sedang dibuka program lain bisa memunculkan peringatan `Access is denied`, hilang setelah file lama dihapus. Tidak terjadi di Linux.
